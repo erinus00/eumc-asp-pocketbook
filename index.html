@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EUMC ASP 항생제 포켓북</title>
+  <meta name="description" content="이화의료원 항생제 사용 포켓북 (EUMC ASP) — 전공의·PA·응급의학과용 오프라인 PWA" />
+  <meta name="theme-color" content="#006838" />
+
+  <!-- iOS / iPadOS PWA Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="항생제포켓북" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+  <!-- Standard Icons & Web App Manifest -->
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <button type="button" class="brand" id="brandHomeBtn" aria-label="홈으로">
+        <div class="brand-mark">ASP</div>
+        <div class="brand-title">
+          <strong>이화의료원 항생제 포켓북</strong>
+          <span>EUMC ASP · 원내 의료진용</span>
+        </div>
+      </button>
+
+      <!-- Desktop / iPad Landscape Top Navigation -->
+      <nav class="desktop-nav" aria-label="주 메뉴">
+        <button type="button" class="desktop-nav-btn active" data-tab="diseases">질환별 가이드 (30)</button>
+        <button type="button" class="desktop-nav-btn" data-tab="renal">신기능 · HD (부록 A)</button>
+        <button type="button" class="desktop-nav-btn" data-tab="tools">임상 계산기</button>
+        <button type="button" class="desktop-nav-btn" data-tab="settings">즐겨찾기 · 설정</button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="crcl-pill-btn" id="openCrclBtn" title="환자 CrCl/혈액투석 설정">
+          <span>CrCl 설정</span>
+        </button>
+        <button type="button" class="icon-btn" id="themeQuickBtn" aria-label="다크 모드 전환" title="다크 모드 전환">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Active Patient Renal Context Banner -->
+  <div class="renal-active-bar" id="renalActiveBar">
+    <div class="renal-active-inner">
+      <span id="renalActiveLabel"></span>
+      <button type="button" class="renal-clear-btn" id="clearRenalBarBtn">해제</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="app-main">
+    <!-- View 1: Diseases (Split View on iPad/Desktop, List/Detail on Mobile) -->
+    <section id="view-diseases" class="view-section active" aria-label="질환별 항생제 가이드">
+      <div class="diseases-layout">
+        <div class="list-pane" id="listPane">
+          <div class="search-wrap">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input type="search" id="diseaseSearch" class="search-input" placeholder="질환·균주·항생제·증상 검색 (예: 폐렴, ESBL, 수막염)" autocomplete="off" />
+            <button type="button" id="diseaseSearchClear" class="search-clear" aria-label="검색어 지우기">×</button>
+          </div>
+
+          <div class="urgent-strip" id="urgentStrip"></div>
+          <div class="cat-strip" id="catStrip"></div>
+
+          <div class="list-meta">
+            <span id="listCount">총 30개 질환</span>
+            <button type="button" class="fav-filter-btn" id="favFilterBtn">★ 즐겨찾기 (0)</button>
+          </div>
+
+          <div class="disease-list" id="diseaseList"></div>
+        </div>
+
+        <div class="detail-pane" id="detailPane"></div>
+      </div>
+    </section>
+
+    <!-- View 2: Appendix A Renal & HD Dosing -->
+    <section id="view-renal" class="view-section" aria-label="부록 A 신기능 저하 시 용량 조절">
+      <div class="page-pad" id="renalContent"></div>
+    </section>
+
+    <!-- View 3: Clinical Calculators -->
+    <section id="view-tools" class="view-section" aria-label="임상 계산기">
+      <div class="page-pad">
+        <div class="section-hero">
+          <h2>임상 계산기 · 빠른 변환 도구</h2>
+          <p>이화의료원 항생제 포켓북에 수록된 기준(CrCl · CURB-65 · McIsaac · ABGA Lactate · 스테로이드 등가 · 체중 용량)을 즉시 계산합니다.</p>
+        </div>
+        <div class="tools-grid" id="toolsGrid"></div>
+      </div>
+    </section>
+
+    <!-- View 4: Favorites, Settings & PWA Install Guide -->
+    <section id="view-settings" class="view-section" aria-label="즐겨찾기 및 앱 설정">
+      <div class="page-pad" id="settingsContent"></div>
+    </section>
+  </main>
+
+  <!-- Mobile / Portrait Bottom Tab Bar -->
+  <nav class="bottom-tabs" aria-label="하단 내비게이션">
+    <div class="bottom-tabs-inner">
+      <button type="button" class="tab-btn active" data-tab="diseases">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+        </svg>
+        <span>질환 (30)</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="renal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>
+        </svg>
+        <span>신기능·HD</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="tools">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="8" x2="8.01" y1="10" y2="10"/><line x1="12" x2="12.01" y1="10" y2="10"/><line x1="16" x2="16.01" y1="10" y2="10"/><line x1="8" x2="8.01" y1="14" y2="14"/><line x1="12" x2="12.01" y1="14" y2="14"/><line x1="16" x2="16.01" y1="14" y2="14"/><line x1="8" x2="16" y1="18" y2="18"/>
+        </svg>
+        <span>계산기</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+        </svg>
+        <span>즐겨찾기·설정</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Quick Patient CrCl Modal -->
+  <div class="modal-backdrop" id="crclModal" role="dialog" aria-modal="true" aria-labelledby="crclModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="crclModalTitle">환자 신기능 (CrCl / HD) 빠른 설정</h3>
+        <button type="button" class="close-x" id="closeCrclModal" aria-label="닫기">×</button>
+      </div>
+      <p class="calc-sub" style="margin-bottom:10px;">환자 신기능을 설정하면 모든 질환과 부록 A의 해당 용량 열이 자동 강조됩니다.</p>
+
+      <div class="quick-chips" style="margin-bottom:14px;">
+        <button type="button" class="mini-chip" data-crcl-preset="75">정상 (&gt;50)</button>
+        <button type="button" class="mini-chip" data-crcl-preset="35">CrCl 10–50</button>
+        <button type="button" class="mini-chip" data-crcl-preset="8">CrCl &lt;10</button>
+        <button type="button" class="mini-chip" data-crcl-preset="hd">혈액투석 (HD)</button>
+        <button type="button" class="mini-chip" data-crcl-preset="clear">해제</button>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:12px;">
+        <div class="field-label" style="margin-bottom:8px;">Cockcroft-Gault 직접 계산</div>
+        <div class="grid-2">
+          <label class="input-field">
+            <span>나이 (세)</span>
+            <input type="number" id="modal-age" inputmode="decimal" placeholder="예: 68" />
+          </label>
+          <label class="input-field">
+            <span>체중 (kg)</span>
+            <input type="number" id="modal-wt" inputmode="decimal" placeholder="예: 62" />
+          </label>
+          <label class="input-field">
+            <span>혈청 Cr (mg/dL)</span>
+            <input type="number" step="0.01" id="modal-scr" inputmode="decimal" placeholder="예: 1.8" />
+          </label>
+          <div class="input-field">
+            <span>성별</span>
+            <div class="seg-btns">
+              <button type="button" class="seg-btn modal-sex active" data-sex="M">남</button>
+              <button type="button" class="seg-btn modal-sex" data-sex="F">여</button>
+            </div>
+          </div>
+        </div>
+        <div class="calc-result" id="modal-crcl-preview" style="margin-top:10px;">
+          값을 입력하거나 위 빠른 구간을 선택하세요.
+        </div>
+        <button type="button" class="primary-btn" id="modalApplyCalc" style="width:100%;margin-top:10px;">계산된 CrCl 적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./js/data/diseases.js"></script>
+  <script src="./js/data/renal.js"></script>
+  <script src="./js/tools.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

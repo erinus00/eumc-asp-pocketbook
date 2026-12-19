@@ -1,0 +1,1469 @@
+(function () {
+  const { CATEGORIES, DISEASES, NO_ADJUST_DRUGS, RENAL_GROUPS, RENAL_META } = window.EUMC_ASP;
+  const {
+    calcCockcroftGault,
+    calcWeightBasedDoses,
+    convertSteroidToPrednisone,
+    getRenalBucket,
+    getRenalBucketLabel,
+    lactateMgToMmol,
+    lactateMmolToMg,
+    renderCurb65Widget,
+    renderLactateWidget,
+    renderMcIsaacWidget,
+    renderSteroidWidget
+  } = window.EUMC_ASP.tools;
+
+// ===== Persisted State =====
+const STORAGE_KEY = 'eumc_asp_pocketbook_v1';
+
+function loadSaved() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+const saved = loadSaved();
+
+const state = {
+  tab: 'diseases', // 'diseases' | 'renal' | 'tools' | 'settings'
+  category: 'all',
+  search: '',
+  onlyFavs: false,
+  selectedId: saved.lastDiseaseId || DISEASES[0].id,
+  mobileDetailOpen: false,
+  renalSearch: '',
+  renalGroup: 'all',
+  favorites: new Set(Array.isArray(saved.favorites) ? saved.favorites : []),
+  recent: Array.isArray(saved.recent) ? saved.recent : [],
+  theme: saved.theme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+  font: saved.font || 'md',
+  patientCrcl: saved.patientCrcl ?? null,
+  patientHD: Boolean(saved.patientHD),
+  deferredPrompt: null
+};
+
+function persist() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        favorites: [...state.favorites],
+        recent: state.recent.slice(0, 10),
+        lastDiseaseId: state.selectedId,
+        theme: state.theme,
+        font: state.font,
+        patientCrcl: state.patientCrcl,
+        patientHD: state.patientHD
+      })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+// ===== Helpers =====
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = $('#toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function normalize(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function matchesDisease(d, q) {
+  if (!q) return true;
+  const hay = normalize([
+    d.title,
+    d.titleSub,
+    d.english,
+    d.categoryLabel,
+    d.orderPath,
+    ...(d.keywords || []),
+    ...(d.drugs || []),
+    ...(d.sec1?.items || []),
+    ...(d.sec2?.items || []),
+    ...(d.sec3?.rows?.map((r) => `${r.label} ${r.regimen}`) || []),
+    ...(d.sec4?.items || []),
+    ...(d.tips || [])
+  ].join(' '));
+  return q.split(' ').every((tok) => hay.includes(tok));
+}
+
+function getFilteredDiseases() {
+  const q = normalize(state.search);
+  return DISEASES.filter((d) => {
+    if (state.category !== 'all' && d.categoryId !== state.category) return false;
+    if (state.onlyFavs && !state.favorites.has(d.id)) return false;
+    return matchesDisease(d, q);
+  });
+}
+
+function findRelatedDiseases(drugName) {
+  const target = normalize(drugName.split('(')[0].replace(/\/.*/, '').trim());
+  const full = normalize(drugName);
+  return DISEASES.filter((d) =>
+    (d.drugs || []).some((dr) => {
+      const nd = normalize(dr);
+      return nd === full || nd.includes(target) || full.includes(nd.split('(')[0].trim());
+    })
+  );
+}
+
+function addRecent(id) {
+  state.recent = [id, ...state.recent.filter((x) => x !== id)].slice(0, 8);
+  persist();
+}
+
+function applyThemeAndFont() {
+  document.documentElement.setAttribute('data-theme', state.theme);
+  document.documentElement.setAttribute('data-font', state.font);
+  const metaTheme = $('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', state.theme === 'dark' ? '#161f1b' : '#006838');
+  }
+}
+
+// ===== Patient Renal State UI =====
+function renderRenalStatusBar() {
+  const bucket = getRenalBucket(state.patientCrcl, state.patientHD);
+  const pillBtn = $('#openCrclBtn');
+  const bar = $('#renalActiveBar');
+  const label = $('#renalActiveLabel');
+
+  if (bucket) {
+    const txt = getRenalBucketLabel(state.patientCrcl, state.patientHD);
+    pillBtn.classList.add('active-renal');
+    pillBtn.innerHTML = `<span>${state.patientHD ? 'HD 투석' : `CrCl ${state.patientCrcl}`}</span>`;
+    label.innerHTML = `<strong>환자 신기능 적용 중:</strong> ${escapeHtml(txt)} — 모든 용량표의 해당 구간이 녹색으로 강조됩니다.`;
+    bar.classList.add('visible');
+  } else {
+    pillBtn.classList.remove('active-renal');
+    pillBtn.innerHTML = `<span>CrCl 설정</span>`;
+    bar.classList.remove('visible');
+  }
+}
+
+// ===== Navigation =====
+function setTab(tab) {
+  state.tab = tab;
+  if (tab !== 'diseases') {
+    document.body.classList.remove('mobile-detail-open');
+    state.mobileDetailOpen = false;
+  }
+
+  $$('.view-section').forEach((sec) => {
+    sec.classList.toggle('active', sec.id === `view-${tab}`);
+  });
+  $$('.tab-btn, .desktop-nav-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+
+  if (tab === 'renal') renderRenalView();
+  if (tab === 'settings') renderSettingsView();
+  if (tab === 'diseases') {
+    renderDiseaseList();
+    renderDiseaseDetail();
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function openDisease(id, { pushHistory = true } = {}) {
+  const exists = DISEASES.find((d) => d.id === id);
+  if (!exists) return;
+  state.selectedId = id;
+  addRecent(id);
+  persist();
+
+  if (state.tab !== 'diseases') {
+    setTab('diseases');
+  }
+
+  const isMobile = window.innerWidth < 960;
+  if (isMobile) {
+    state.mobileDetailOpen = true;
+    document.body.classList.add('mobile-detail-open');
+    if (pushHistory) {
+      history.pushState({ view: 'detail', id }, '', `#${id}`);
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  } else {
+    const pane = $('#detailPane');
+    if (pane) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  renderDiseaseList();
+  renderDiseaseDetail();
+
+  if (!isMobile) {
+    const activeItem = $('#diseaseList .disease-item.selected');
+    if (activeItem) {
+      activeItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+}
+
+function closeMobileDetail() {
+  state.mobileDetailOpen = false;
+  document.body.classList.remove('mobile-detail-open');
+}
+
+// ===== Render Diseases List =====
+function renderUrgentStrip() {
+  const urgents = DISEASES.filter((d) => d.urgent);
+  $('#urgentStrip').innerHTML = `
+    <span class="urgent-label">ER 응급</span>
+    ${urgents
+      .map(
+        (d) => `
+      <button type="button" class="urgent-chip" data-open-disease="${d.id}">
+        ${escapeHtml(d.title)}${d.urgentTag ? ` · ${escapeHtml(d.urgentTag)}` : ''}
+      </button>
+    `
+      )
+      .join('')}
+  `;
+}
+
+function renderCategoryStrip() {
+  $('#catStrip').innerHTML = CATEGORIES.map((c) => {
+    const count = c.id === 'all' ? DISEASES.length : DISEASES.filter((d) => d.categoryId === c.id).length;
+    return `
+      <button type="button" class="cat-chip ${state.category === c.id ? 'active' : ''}" data-cat="${c.id}">
+        ${escapeHtml(c.short)} (${count})
+      </button>
+    `;
+  }).join('');
+}
+
+function renderDiseaseList() {
+  const filtered = getFilteredDiseases();
+  $('#listCount').textContent = `총 ${filtered.length}개 질환`;
+  const favBtn = $('#favFilterBtn');
+  favBtn.classList.toggle('active', state.onlyFavs);
+  favBtn.textContent = `★ 즐겨찾기 (${state.favorites.size})`;
+
+  if (filtered.length === 0) {
+    $('#diseaseList').innerHTML = `
+      <div class="empty-state">
+        <p style="margin:0 0 8px;font-weight:700;">일치하는 질환이 없습니다.</p>
+        <button type="button" class="secondary-btn" id="resetFilterBtn">검색·필터 초기화</button>
+      </div>
+    `;
+    return;
+  }
+
+  $('#diseaseList').innerHTML = filtered
+    .map((d) => {
+      const isSelected = d.id === state.selectedId;
+      const isStarred = state.favorites.has(d.id);
+      const firstReg = d.sec3?.rows?.[0]?.regimen?.replace(/<[^>]+>/g, '').replace(/\n/g, ' / ') || '';
+      return `
+        <div class="disease-item ${isSelected ? 'selected' : ''}" role="button" tabindex="0" data-open-disease="${d.id}">
+          <div class="disease-item-main">
+            <div class="disease-item-top">
+              <span class="page-tag">p.${d.page}</span>
+              <span class="cat-tag">${escapeHtml(d.categoryLabel)}</span>
+              ${d.urgent ? `<span class="urgent-badge">${escapeHtml(d.urgentTag || '응급')}</span>` : ''}
+            </div>
+            <div class="disease-item-title">
+              ${escapeHtml(d.title)} ${d.titleSub ? `<span class="sub">${escapeHtml(d.titleSub)}</span>` : ''}
+            </div>
+            <div class="disease-item-eng">${escapeHtml(d.english)}</div>
+            <div class="disease-item-preview">${escapeHtml(firstReg)}</div>
+          </div>
+          <button type="button" class="star-btn ${isStarred ? 'starred' : ''}" data-toggle-star="${d.id}" aria-label="즐겨찾기">
+            ${isStarred ? '★' : '☆'}
+          </button>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+// ===== Render Disease Detail =====
+function renderSection6(sec6, bucket) {
+  if (!sec6 || sec6.type === 'none') return '';
+
+  if (sec6.type === 'malaria') {
+    const hlRenal = bucket === 'mid' || bucket === 'low' ? 'col-hl' : '';
+    const hlHd = bucket === 'hd' ? 'col-hl' : '';
+    return `
+      <section class="clin-sec">
+        <h3 class="sec-heading"><span class="sec-num">6</span> 신기능 저하 시 용량 조절</h3>
+        <div class="table-scroll">
+          <table class="renal-table">
+            <thead>
+              <tr>
+                <th>약제</th>
+                <th>용량</th>
+                <th class="${hlRenal}">신기능 감소</th>
+                <th class="${hlHd}">혈액투석</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${sec6.rows
+                .map(
+                  (r) => `
+                <tr>
+                  <td>${escapeHtml(r.drug)}</td>
+                  <td>${escapeHtml(r.dose)}</td>
+                  <td class="${hlRenal} ${/금기/.test(r.renal) ? 'avoid-cell' : ''}">${escapeHtml(r.renal)}</td>
+                  <td class="${hlHd} ${/금기/.test(r.hd) ? 'avoid-cell' : ''}">${escapeHtml(r.hd)}</td>
+                </tr>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+        ${
+          sec6.prophylaxis
+            ? `
+          <div class="prophylaxis-box">
+            <h5>${escapeHtml(sec6.prophylaxis.title)}</h5>
+            <ul class="bullet-list">
+              ${sec6.prophylaxis.items.map((it) => `<li>${escapeHtml(it)}</li>`).join('')}
+            </ul>
+          </div>
+        `
+            : ''
+        }
+      </section>
+    `;
+  }
+
+  // Standard CrCl table
+  const hlNormal = bucket === 'normal' ? 'col-hl' : '';
+  const hlMid = bucket === 'mid' ? 'col-hl' : '';
+  const hlLow = bucket === 'low' || bucket === 'hd' ? 'col-hl' : '';
+  const hlSpan = bucket === 'mid' || bucket === 'low' || bucket === 'hd' ? 'col-hl' : '';
+
+  return `
+    <section class="clin-sec">
+      <h3 class="sec-heading"><span class="sec-num">6</span> 신기능 저하 시 용량 조절 <small style="font-weight:500;color:var(--text-muted);font-size:0.78rem;">( ) = CrCl, mL/min</small></h3>
+      ${
+        bucket === 'hd'
+          ? `<div class="no-adjust-bar" style="margin:0 0 8px;border-color:var(--ewha-green);"><strong>혈액투석(HD) 환자:</strong> 정확한 투석 용량(⊕ 투석 후 투여)은 하단 <strong>신기능·HD(부록 A)</strong> 탭에서 확인하세요.</div>`
+          : ''
+      }
+      <div class="table-scroll">
+        <table class="renal-table">
+          <thead>
+            <tr>
+              <th>약제</th>
+              <th class="${hlNormal}">정상</th>
+              <th class="${hlMid}">CrCl 10–50</th>
+              <th class="${hlLow}">CrCl &lt;10</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${sec6.rows
+              .map((r) => {
+                if (r.spanMidLow) {
+                  return `
+                    <tr>
+                      <td>${escapeHtml(r.drug)}</td>
+                      <td class="${hlNormal}">${escapeHtml(r.normal)}</td>
+                      <td colspan="2" class="${hlSpan}" style="text-align:center;">${escapeHtml(r.spanMidLow)}</td>
+                    </tr>
+                  `;
+                }
+                const lowDanger = /avoid|not recommended|금기|권고 안 함/i.test(r.low);
+                return `
+                  <tr>
+                    <td>${escapeHtml(r.drug)}</td>
+                    <td class="${hlNormal}">${escapeHtml(r.normal)}</td>
+                    <td class="${hlMid}">${escapeHtml(r.mid)}</td>
+                    <td class="${hlLow} ${lowDanger ? 'avoid-cell' : ''}">${escapeHtml(r.low)}</td>
+                  </tr>
+                `;
+              })
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+      ${
+        sec6.noAdjust
+          ? `<div class="no-adjust-bar"><strong>용량 조절 없음:</strong> ${escapeHtml(sec6.noAdjust)}</div>`
+          : ''
+      }
+    </section>
+  `;
+}
+
+function getInlineCalcButtonLabel(calcId) {
+  switch (calcId) {
+    case 'curb65':
+      return 'CURB-65 점수 바로 계산하기';
+    case 'mcisaac':
+      return 'McIsaac 점수 바로 계산하기';
+    case 'lactate':
+      return 'Lactate (mmol/L ↔ mg/dL) 바로 변환';
+    case 'steroid':
+      return '스테로이드 등가용량 바로 계산';
+    default:
+      return '계산기 열기';
+  }
+}
+
+function renderInlineCalcBody(calcId) {
+  if (calcId === 'curb65') return renderCurb65Widget('inline-curb');
+  if (calcId === 'mcisaac') return renderMcIsaacWidget('inline-mcisaac');
+  if (calcId === 'lactate') return renderLactateWidget('inline-lactate');
+  if (calcId === 'steroid') return renderSteroidWidget('inline-steroid');
+  return '';
+}
+
+function renderDiseaseDetail() {
+  const d = DISEASES.find((x) => x.id === state.selectedId) || DISEASES[0];
+  const idx = DISEASES.findIndex((x) => x.id === d.id);
+  const prev = idx > 0 ? DISEASES[idx - 1] : null;
+  const next = idx < DISEASES.length - 1 ? DISEASES[idx + 1] : null;
+  const isStarred = state.favorites.has(d.id);
+  const bucket = getRenalBucket(state.patientCrcl, state.patientHD);
+
+  $('#detailPane').innerHTML = `
+    <div class="detail-toolbar">
+      <button type="button" class="back-btn" id="mobileBackBtn">← 목록</button>
+      <div class="detail-nav-group">
+        <button type="button" class="nav-mini-btn" ${prev ? `data-open-disease="${prev.id}"` : 'disabled'}>‹ 이전</button>
+        <button type="button" class="nav-mini-btn" ${next ? `data-open-disease="${next.id}"` : 'disabled'}>다음 ›</button>
+        <button type="button" class="star-btn ${isStarred ? 'starred' : ''}" data-toggle-star="${d.id}" aria-label="즐겨찾기" style="border:1px solid var(--border);background:var(--surface);">
+          ${isStarred ? '★' : '☆'}
+        </button>
+      </div>
+    </div>
+
+    <article class="detail-card">
+      <header class="detail-head">
+        <div class="detail-head-meta">
+          <span class="detail-cat">${escapeHtml(d.categoryLabel)}</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${d.urgent ? `<span class="urgent-badge">${escapeHtml(d.urgentTag || '응급')}</span>` : ''}
+            <span class="page-tag">p.${d.page} / 30</span>
+          </div>
+        </div>
+        <h1 class="detail-title">
+          ${escapeHtml(d.title)} ${d.titleSub ? `<span class="sub">${escapeHtml(d.titleSub)}</span>` : ''}
+        </h1>
+        <p class="detail-eng">${escapeHtml(d.english)}</p>
+      </header>
+
+      <div class="order-path-box">
+        <div class="order-path-text">
+          <span class="order-path-badge">항생제처방</span>
+          <span>${escapeHtml(d.orderPath)}</span>
+        </div>
+        <button type="button" class="copy-btn" data-copy="${escapeHtml(d.orderPath)}">복사</button>
+      </div>
+
+      <section class="clin-sec">
+        <h3 class="sec-heading"><span class="sec-num">1</span> ${escapeHtml(d.sec1.title)}</h3>
+        <ul class="bullet-list">
+          ${d.sec1.items.map((it) => `<li>${it}</li>`).join('')}
+        </ul>
+        ${d.sec1.callout ? `<div class="sec-callout">${escapeHtml(d.sec1.callout)}</div>` : ''}
+        ${
+          d.sec1.calculatorId
+            ? `
+          <button type="button" class="inline-calc-toggle" id="inlineCalcToggle" data-calc-id="${d.sec1.calculatorId}">
+            🧮 ${getInlineCalcButtonLabel(d.sec1.calculatorId)}
+          </button>
+          <div class="inline-calc-container" id="inlineCalcContainer" hidden></div>
+        `
+            : ''
+        }
+      </section>
+
+      <section class="clin-sec">
+        <h3 class="sec-heading"><span class="sec-num">2</span> ${escapeHtml(d.sec2.title)}</h3>
+        <ul class="bullet-list">
+          ${d.sec2.items.map((it) => `<li>${it}</li>`).join('')}
+        </ul>
+      </section>
+
+      <section class="first-line-box">
+        <h3 class="sec-heading"><span class="sec-num">3</span> ${escapeHtml(d.sec3.title)}</h3>
+        <div class="first-line-rows">
+          ${d.sec3.rows
+            .map(
+              (r) => `
+            <div class="fl-row">
+              <div class="fl-label">${escapeHtml(r.label)}</div>
+              <div class="fl-regimen">${r.regimen}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+        ${d.sec3.note ? `<div class="fl-note">${escapeHtml(d.sec3.note)}</div>` : ''}
+      </section>
+
+      <div class="sec-two-col">
+        <section class="sec-panel">
+          <h3 class="sec-heading"><span class="sec-num">4</span> ${escapeHtml(d.sec4.title)}</h3>
+          <ul class="bullet-list">
+            ${d.sec4.items.map((it) => `<li>${it}</li>`).join('')}
+          </ul>
+        </section>
+        <section class="sec-panel">
+          <h3 class="sec-heading"><span class="sec-num">5</span> ${escapeHtml(d.sec5.title)}</h3>
+          <ul class="bullet-list">
+            ${d.sec5.items.map((it) => `<li>${it}</li>`).join('')}
+          </ul>
+          ${d.sec5.extraNote ? `<div class="extra-note-box">${escapeHtml(d.sec5.extraNote)}</div>` : ''}
+        </section>
+      </div>
+
+      ${renderSection6(d.sec6, bucket)}
+
+      <aside class="tips-box">
+        <div class="tips-title">⚑ 임상 팁</div>
+        <ul class="tips-list">
+          ${d.tips.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}
+        </ul>
+      </aside>
+
+      <div class="detail-footer-meta">
+        <span>이화의료원 항생제 사용 포켓북 (EUMC ASP)</span>
+        <span>Page ${d.page}</span>
+      </div>
+    </article>
+  `;
+}
+
+// ===== Render Appendix A (Renal & HD) View =====
+function renderRenalView() {
+  const q = normalize(state.renalSearch);
+  const bucket = getRenalBucket(state.patientCrcl, state.patientHD);
+
+  const hlNormal = bucket === 'normal' ? 'col-hl' : '';
+  const hlMid = bucket === 'mid' ? 'col-hl' : '';
+  const hlLow = bucket === 'low' ? 'col-hl' : '';
+  const hlHd = bucket === 'hd' ? 'col-hl' : '';
+
+  const groupChips = [
+    { id: 'all', label: '전체 약제' },
+    { id: 'beta-lactam', label: 'β-lactam 주사' },
+    { id: 'other-iv', label: '기타·신약' },
+    { id: 'oral-antiviral', label: '경구·항바이러스' },
+    { id: 'no-adjust', label: '조절 불필요' }
+  ];
+
+  const chipsHtml = groupChips
+    .map(
+      (g) => `
+    <button type="button" class="cat-chip ${state.renalGroup === g.id ? 'active' : ''}" data-renal-group="${g.id}">
+      ${escapeHtml(g.label)}
+    </button>
+  `
+    )
+    .join('');
+
+  let groupsHtml = '';
+
+  if (state.renalGroup !== 'no-adjust') {
+    for (const grp of RENAL_GROUPS) {
+      if (state.renalGroup !== 'all' && state.renalGroup !== grp.id) continue;
+      const rows = grp.rows.filter((r) => {
+        if (!q) return true;
+        const hay = normalize([r.drug, r.variant, ...(r.aliases || []), r.normal, r.mid, r.low, r.hd, r.note].join(' '));
+        return q.split(' ').every((tok) => hay.includes(tok));
+      });
+      if (rows.length === 0) continue;
+
+      groupsHtml += `
+        <section class="renal-group-card">
+          <div class="renal-group-head">
+            <h3>${escapeHtml(grp.title)}</h3>
+            <span class="badge-soft">${escapeHtml(grp.badge)} · ${rows.length}건</span>
+          </div>
+          <div class="table-scroll">
+            <table class="renal-table">
+              <thead>
+                <tr>
+                  <th>${escapeHtml(grp.colHeaders[0])}</th>
+                  <th class="${hlNormal}">${escapeHtml(grp.colHeaders[1])}</th>
+                  <th class="${hlMid}">${escapeHtml(grp.colHeaders[2])}</th>
+                  <th class="${hlLow}">${escapeHtml(grp.colHeaders[3])}</th>
+                  <th class="${hlHd}">${escapeHtml(grp.colHeaders[4])}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows
+                  .map((r) => {
+                    const rel = findRelatedDiseases(r.drug);
+                    const lowAvoid = /avoid|권고 안 함|not recommended|No data/i.test(r.low);
+                    const hdAvoid = /avoid|권고 안 함/i.test(r.hd);
+                    return `
+                      <tr>
+                        <td>
+                          <div class="drug-name-cell">
+                            <span>${escapeHtml(r.drug)}${r.tdm ? '<span class="tdm-tag">★ TDM</span>' : ''}</span>
+                            ${r.variant ? `<span class="drug-variant">${escapeHtml(r.variant)}</span>` : ''}
+                            ${r.note ? `<span class="drug-note">${escapeHtml(r.note)}</span>` : ''}
+                            ${
+                              rel.length
+                                ? `<div class="related-diseases">${rel
+                                    .slice(0, 4)
+                                    .map(
+                                      (d) =>
+                                        `<button type="button" class="rel-pill" data-open-disease="${d.id}">${escapeHtml(d.title)}</button>`
+                                    )
+                                    .join('')}${rel.length > 4 ? `<span class="drug-variant">+${rel.length - 4}</span>` : ''}</div>`
+                                : ''
+                            }
+                          </div>
+                        </td>
+                        <td class="${hlNormal}">${escapeHtml(r.normal)}</td>
+                        <td class="${hlMid}">${escapeHtml(r.mid)}</td>
+                        <td class="${hlLow} ${lowAvoid ? 'avoid-cell' : ''}">${escapeHtml(r.low)}</td>
+                        <td class="${hlHd} ${hdAvoid ? 'avoid-cell' : ''}">${escapeHtml(r.hd)}</td>
+                      </tr>
+                    `;
+                  })
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+  }
+
+  // No adjustment section
+  let noAdjHtml = '';
+  if (state.renalGroup === 'all' || state.renalGroup === 'no-adjust') {
+    const filteredNoAdj = NO_ADJUST_DRUGS.filter((d) => {
+      if (!q) return true;
+      return normalize(`${d.name} ${d.note}`).includes(q);
+    });
+    if (filteredNoAdj.length > 0) {
+      noAdjHtml = `
+        <section class="renal-group-card">
+          <div class="renal-group-head">
+            <h3>신기능 조절이 필요 없는 약 (정상 용량 그대로)</h3>
+            <span class="badge-soft">${filteredNoAdj.length}종</span>
+          </div>
+          <div class="no-adjust-grid">
+            ${filteredNoAdj
+              .map(
+                (d) => `
+              <div class="no-adjust-chip ${d.core ? '' : 'secondary'}">
+                <strong>${escapeHtml(d.name)}</strong>
+                <span>${escapeHtml(d.note)}</span>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </section>
+      `;
+    }
+  }
+
+  $('#renalContent').innerHTML = `
+    <div class="section-hero">
+      <h2>부록 A · 신기능 저하 및 혈액투석 용량 조절</h2>
+      <p>${escapeHtml(RENAL_META.subtitle)} · 근거: ${escapeHtml(RENAL_META.source)}</p>
+      <div class="legend-row">
+        ${RENAL_META.legend.map((l) => `<span class="legend-pill"><strong>${escapeHtml(l.symbol)}</strong>${escapeHtml(l.text)}</span>`).join('')}
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="search" id="renalSearchInput" class="search-input" value="${escapeHtml(state.renalSearch)}" placeholder="약제명 검색 (예: cefepime, 타조신, 오구멘틴, meropenem, 타미플루)" />
+      <button type="button" id="renalSearchClear" class="search-clear ${state.renalSearch ? 'visible' : ''}" aria-label="지우기">×</button>
+    </div>
+
+    <div class="cat-strip">${chipsHtml}</div>
+
+    ${groupsHtml || noAdjHtml ? groupsHtml + noAdjHtml : `<div class="empty-state">일치하는 약제가 없습니다.</div>`}
+
+    <aside class="tips-box">
+      <div class="tips-title">⚑ 중요 안내</div>
+      <ul class="tips-list">
+        <li>${escapeHtml(RENAL_META.vancoNotice)}</li>
+        <li>${escapeHtml(RENAL_META.crrtNotice)}</li>
+      </ul>
+    </aside>
+  `;
+
+  // Bind renal search without losing focus on re-render if needed
+  const input = $('#renalSearchInput');
+  const clearBtn = $('#renalSearchClear');
+  if (input) {
+    input.addEventListener('input', (e) => {
+      state.renalSearch = e.target.value;
+      const pos = input.selectionStart;
+      renderRenalView();
+      const nextInput = $('#renalSearchInput');
+      if (nextInput) {
+        nextInput.focus();
+        nextInput.setSelectionRange(pos, pos);
+      }
+    });
+  }
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      state.renalSearch = '';
+      renderRenalView();
+    });
+  }
+}
+
+// ===== Render Tools View =====
+function renderToolsView() {
+  $('#toolsGrid').innerHTML = `
+    <div class="calc-card" id="toolCrclCard">
+      <div class="calc-card-head">
+        <div>
+          <h4>CrCl 계산기 (Cockcroft-Gault)</h4>
+          <p class="calc-sub">계산 후 적용하면 모든 질환·부록 표의 해당 구간이 자동 강조됩니다.</p>
+        </div>
+        <div class="calc-score-badge" id="tool-crcl-badge">${state.patientHD ? 'HD' : state.patientCrcl !== null ? `${state.patientCrcl}` : '—'}</div>
+      </div>
+      <div class="grid-2">
+        <label class="input-field">
+          <span>나이 (세)</span>
+          <input type="number" id="tool-age" inputmode="decimal" placeholder="예: 65" value="65" />
+        </label>
+        <label class="input-field">
+          <span>체중 (kg)</span>
+          <input type="number" id="tool-wt" inputmode="decimal" placeholder="예: 60" value="60" />
+        </label>
+        <label class="input-field">
+          <span>혈청 Cr (mg/dL)</span>
+          <input type="number" step="0.01" id="tool-scr" inputmode="decimal" placeholder="예: 1.5" value="1.5" />
+        </label>
+        <div class="input-field">
+          <span>성별</span>
+          <div class="seg-btns">
+            <button type="button" class="seg-btn tool-sex active" data-sex="M">남성</button>
+            <button type="button" class="seg-btn tool-sex" data-sex="F">여성 (×0.85)</button>
+          </div>
+        </div>
+      </div>
+      <div class="calc-result" id="tool-crcl-result"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <button type="button" class="primary-btn" id="toolApplyCrcl" style="flex:1;">모든 용량표에 적용</button>
+        <button type="button" class="secondary-btn" id="toolSetHD">혈액투석(HD) 적용</button>
+        <button type="button" class="secondary-btn" id="toolClearCrcl">해제</button>
+      </div>
+    </div>
+
+    ${renderCurb65Widget('tool-curb')}
+    ${renderMcIsaacWidget('tool-mcisaac')}
+    ${renderLactateWidget('tool-lactate')}
+    ${renderSteroidWidget('tool-steroid')}
+
+    <div class="calc-card" id="toolWeightCard">
+      <div class="calc-card-head">
+        <div>
+          <h4>체중 기반 용량 계산기</h4>
+          <p class="calc-sub">포켓북 주요 mg/kg · mL/kg 약제 즉시 계산</p>
+        </div>
+      </div>
+      <label class="input-field">
+        <span>환자 체중 (kg)</span>
+        <input type="number" step="0.5" min="1" id="tool-weight-kg" inputmode="decimal" value="60" placeholder="예: 60" />
+      </label>
+      <div class="wt-dose-list" id="toolWeightResults"></div>
+    </div>
+  `;
+
+  updateToolCrcl();
+  updateSteroid('tool-steroid');
+  updateWeightDoses();
+}
+
+function updateToolCrcl() {
+  const age = $('#tool-age')?.value;
+  const weight = $('#tool-wt')?.value;
+  const scr = $('#tool-scr')?.value;
+  const sex = $('.tool-sex.active')?.dataset.sex || 'M';
+  const crcl = calcCockcroftGault({ age, weight, scr, sex });
+  const badge = $('#tool-crcl-badge');
+  const res = $('#tool-crcl-result');
+  if (!res) return;
+  if (crcl === null) {
+    if (badge) badge.textContent = '—';
+    res.innerHTML = '나이·체중·혈청 Cr을 입력해 주세요.';
+    return;
+  }
+  if (badge) badge.textContent = `${crcl} mL/min`;
+  const zone = crcl > 50 ? '정상 (>50)' : crcl >= 10 ? '신기능 감소 (10–50)' : '중증 저하 (<10)';
+  res.innerHTML = `<strong>예상 CrCl: ${crcl} mL/min</strong> — ${zone}`;
+  res.classList.toggle('warn', crcl < 30);
+}
+
+function updateWeightDoses() {
+  const wt = $('#tool-weight-kg')?.value;
+  const box = $('#toolWeightResults');
+  if (!box) return;
+  const rows = calcWeightBasedDoses(wt);
+  if (!rows.length) {
+    box.innerHTML = '<div class="calc-sub">체중을 입력하면 용량이 자동 계산됩니다.</div>';
+    return;
+  }
+  box.innerHTML = rows
+    .map(
+      (r) => `
+    <div class="wt-dose-row">
+      <div class="wt-name">${escapeHtml(r.name)}</div>
+      <div class="wt-val">${escapeHtml(r.result)}</div>
+      <div class="wt-sub">${escapeHtml(r.sub)}</div>
+    </div>
+  `
+    )
+    .join('');
+}
+
+function updateCurb65(prefix) {
+  const checks = $$(`.curb-check[data-prefix="${prefix}"]:checked`);
+  const score = checks.length;
+  const badge = $(`#${prefix}-score`);
+  const res = $(`#${prefix}-result`);
+  if (badge) badge.textContent = `${score}점`;
+  if (!res) return;
+  if (score <= 1) {
+    res.classList.remove('warn');
+    res.innerHTML = `<strong>${score}점 (저위험):</strong> 외래 치료 고려 — 기저질환 유무에 따라 Amoxicillin 또는 Amox/clav + Azithromycin`;
+  } else if (score === 2) {
+    res.classList.add('warn');
+    res.innerHTML = `<strong>2점 (입원 권고, CURB-65 ≥2):</strong> 입원 경증/중등증 — Ceftriaxone 2 g IV qd 또는 Levofloxacin 750 mg qd`;
+  } else {
+    res.classList.add('warn');
+    res.innerHTML = `<strong>${score}점 (고위험·중증 평가 필요):</strong> 입원 중증(Ceftriaxone + Azithromycin) 및 ICU 중증 기준 확인`;
+  }
+}
+
+function updateMcIsaac(prefix) {
+  const checks = $$(`.mcisaac-check[data-prefix="${prefix}"]:checked`);
+  const ageBtn = $(`.mcisaac-age.active[data-prefix="${prefix}"]`);
+  const score = checks.length + parseInt(ageBtn?.dataset.val || '0', 10);
+  const badge = $(`#${prefix}-score`);
+  const res = $(`#${prefix}-result`);
+  if (badge) badge.textContent = `${score}점`;
+  if (!res) return;
+  if (score >= 3) {
+    res.classList.add('warn');
+    res.innerHTML = `<strong>${score}점 (≥3점):</strong> RADT 시행 — 양성 시 Amoxicillin 500 mg PO bid(또는 1 g qd) × 10일 (검사 불가 시 경험적 투약)`;
+  } else {
+    res.classList.remove('warn');
+    res.innerHTML = `<strong>${score}점 (&lt;3점):</strong> 바이러스성 가능성 높음 — 항생제 불필요, 대증치료`;
+  }
+}
+
+function updateLactate(prefix, source) {
+  const mmolEl = $(`.lactate-mmol[data-prefix="${prefix}"]`);
+  const mgEl = $(`.lactate-mg[data-prefix="${prefix}"]`);
+  const res = $(`#${prefix}-result`);
+  if (!mmolEl || !mgEl || !res) return;
+
+  let mmolVal;
+  let mgVal;
+  if (source === 'mmol') {
+    mmolVal = parseFloat(mmolEl.value);
+    mgVal = lactateMmolToMg(mmolVal);
+    mgEl.value = mgVal !== null ? mgVal : '';
+  } else {
+    mgVal = parseFloat(mgEl.value);
+    mmolVal = lactateMgToMmol(mgVal);
+    mmolEl.value = mmolVal !== null ? mmolVal : '';
+  }
+
+  if (mmolVal === null || Number.isNaN(mmolVal)) {
+    res.innerHTML = '수치를 입력하면 양방향 자동 변환됩니다.';
+    res.classList.remove('warn');
+    return;
+  }
+
+  let msg = '정상/경계 범위';
+  if (mmolVal >= 4) {
+    msg = '젖산 ≥4 mmol/L — Crystalloid 30 mL/kg 수액소생(3h 내) 강력 적응';
+    res.classList.add('warn');
+  } else if (mmolVal > 2) {
+    msg = '젖산 >2 mmol/L — 패혈성 쇼크 기준 해당(수액소생 후 승압제 필요 시)';
+    res.classList.add('warn');
+  } else if (mmolVal === 2) {
+    msg = '패혈증 지침 기준점 (2 mmol/L = 18.02 mg/dL)';
+    res.classList.remove('warn');
+  } else {
+    res.classList.remove('warn');
+  }
+  res.innerHTML = `<strong>${mmolVal} mmol/L = ${mgVal} mg/dL</strong> — ${msg}`;
+}
+
+function updateSteroid(prefix) {
+  const sel = $(`.steroid-select[data-prefix="${prefix}"]`);
+  const doseEl = $(`.steroid-dose[data-prefix="${prefix}"]`);
+  const res = $(`#${prefix}-result`);
+  if (!sel || !doseEl || !res) return;
+  const out = convertSteroidToPrednisone(sel.value, doseEl.value);
+  if (!out) {
+    res.innerHTML = '스테로이드 종류와 1일 용량을 입력해 주세요.';
+    res.classList.remove('warn');
+    return;
+  }
+  res.classList.toggle('warn', out.isHighRiskPjp);
+  res.innerHTML = `
+    <div>
+      <strong>Prednisone 환산: ${out.prednisoneMg} mg/일</strong>
+      ${
+        out.isHighRiskPjp
+          ? ' — <span style="color:var(--danger);font-weight:800;">≥20 mg/일 해당 (4주 이상 사용 시 PJP 고위험 · 예방 TMP-SMX 1T qd 고려)</span>'
+          : ' — Prednisone 20 mg/일 미만'
+      }
+    </div>
+    <div class="steroid-grid">
+      ${out.conversions
+        .map(
+          (c) => `
+        <div class="steroid-pill">
+          <span>${escapeHtml(c.name.split(' ')[0])}</span>
+          <strong>${c.dose} mg</strong>
+        </div>
+      `
+        )
+        .join('')}
+    </div>
+  `;
+}
+
+// ===== Render Settings / Favorites View =====
+function renderSettingsView() {
+  const favList = DISEASES.filter((d) => state.favorites.has(d.id));
+  const recentList = state.recent
+    .map((id) => DISEASES.find((d) => d.id === id))
+    .filter(Boolean);
+  const online = navigator.onLine;
+
+  $('#settingsContent').innerHTML = `
+    <div class="settings-grid">
+      <div class="calc-card">
+        <div class="calc-card-head">
+          <div>
+            <h4>★ 즐겨찾기 (${favList.length})</h4>
+            <p class="calc-sub">자주 보는 질환을 저장해 빠르게 이동하세요.</p>
+          </div>
+        </div>
+        ${
+          favList.length
+            ? `<div class="quick-chips">${favList
+                .map(
+                  (d) =>
+                    `<button type="button" class="mini-chip" data-open-disease="${d.id}">p.${d.page} ${escapeHtml(d.title)}</button>`
+                )
+                .join('')}</div>`
+            : `<p class="calc-sub">질환 우측의 ☆ 버튼을 누르면 여기에 표시됩니다.</p>`
+        }
+
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+          <h4 style="margin:0 0 8px;font-size:0.95rem;">최근 조회한 질환</h4>
+          ${
+            recentList.length
+              ? `<div class="quick-chips">${recentList
+                  .map(
+                    (d) =>
+                      `<button type="button" class="mini-chip" data-open-disease="${d.id}">p.${d.page} ${escapeHtml(d.title)}</button>`
+                  )
+                  .join('')}</div>`
+              : `<p class="calc-sub">아직 조회 기록이 없습니다.</p>`
+          }
+        </div>
+      </div>
+
+      <div class="calc-card">
+        <div class="calc-card-head">
+          <div>
+            <h4>화면 및 앱 설정</h4>
+            <p class="calc-sub">야간 당직 모드 및 글자 크기 조절</p>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong>화면 테마</strong>
+            <div class="calc-sub">야간 당직 시 다크 모드로 눈의 피로를 줄입니다.</div>
+          </div>
+          <div class="seg-btns">
+            <button type="button" class="seg-btn ${state.theme === 'light' ? 'active' : ''}" data-set-theme="light">라이트</button>
+            <button type="button" class="seg-btn ${state.theme === 'dark' ? 'active' : ''}" data-set-theme="dark">다크</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong>글자 크기</strong>
+            <div class="calc-sub">스마트폰·iPad 가독성에 맞게 조절</div>
+          </div>
+          <div class="seg-btns">
+            <button type="button" class="seg-btn ${state.font === 'sm' ? 'active' : ''}" data-set-font="sm">작게</button>
+            <button type="button" class="seg-btn ${state.font === 'md' ? 'active' : ''}" data-set-font="md">보통</button>
+            <button type="button" class="seg-btn ${state.font === 'lg' ? 'active' : ''}" data-set-font="lg">크게</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong>오프라인 상태</strong>
+            <div class="calc-sub">
+              <span class="status-dot ${online ? '' : 'offline'}"></span>
+              ${online ? '온라인 연결됨 (오프라인 캐시 활성화)' : '오프라인 모드 — 로컬 캐시로 정상 동작 중'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="calc-card">
+        <div class="calc-card-head">
+          <div>
+            <h4>📱 iOS · iPad · Android 앱 설치 방법</h4>
+            <p class="calc-sub">홈 화면에 추가하면 오프라인에서도 일반 앱처럼 실행됩니다.</p>
+          </div>
+        </div>
+        ${
+          state.deferredPrompt
+            ? `<button type="button" class="primary-btn" id="pwaInstallBtn" style="width:100%;margin-bottom:12px;">홈 화면에 앱 바로 설치</button>`
+            : ''
+        }
+        <strong style="font-size:0.86rem;">iPhone / iPad (Safari)</strong>
+        <ol class="install-steps">
+          <li>Safari 브라우저에서 이 페이지를 엽니다.</li>
+          <li>하단(iPad는 우측 상단) <strong>공유(□↑)</strong> 버튼을 누릅니다.</li>
+          <li><strong>"홈 화면에 추가"</strong>를 선택 후 <strong>추가</strong>를 누릅니다.</li>
+        </ol>
+        <div style="margin-top:12px;">
+          <strong style="font-size:0.86rem;">Android (Chrome / Samsung Internet)</strong>
+          <ol class="install-steps">
+            <li>우측 상단 <strong>메뉴(⋮)</strong> → <strong>"앱 설치"</strong> 또는 <strong>"홈 화면에 추가"</strong>를 선택합니다.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="calc-card">
+        <div class="calc-card-head">
+          <div>
+            <h4>자료 출처 및 임상 참고 안내</h4>
+            <p class="calc-sub">원내 의료진(전공의 · PA · 응급의학과) 내부 참고용</p>
+          </div>
+        </div>
+        <ul class="bullet-list" style="font-size:0.84rem;">
+          <li><strong>원본 자료:</strong> 이화의료원 항생제 사용 포켓북 (EUMC ASP) p.1–30</li>
+          <li><strong>부록 A 근거:</strong> 원내 신기능/HD 항균제 Guideline 2026.6</li>
+          <li>본 앱은 원내 의료진의 신속한 처방 참고를 위해 제작되었으며, 중증·특수 환자(CRRT, 임신, 소아, 다제내성균 등)에서는 최신 원내 지침, 병동 antibiogram, 약제부 TDM 및 감염내과 협진을 우선하십시오.</li>
+        </ul>
+      </div>
+    </div>
+  `;
+}
+
+// ===== Quick CrCl Modal =====
+function openCrclModal() {
+  $('#crclModal').classList.add('open');
+  updateModalCrcl();
+}
+
+function closeCrclModal() {
+  $('#crclModal').classList.remove('open');
+}
+
+function updateModalCrcl() {
+  const crcl = calcCockcroftGault({
+    age: $('#modal-age').value,
+    weight: $('#modal-wt').value,
+    scr: $('#modal-scr').value,
+    sex: $('.modal-sex.active')?.dataset.sex || 'M'
+  });
+  const out = $('#modal-crcl-preview');
+  if (crcl === null) {
+    out.textContent = '값을 입력하거나 아래 빠른 구간을 선택하세요.';
+    return;
+  }
+  out.innerHTML = `계산된 CrCl: <strong>${crcl} mL/min</strong>`;
+}
+
+function setPatientRenal(crcl, isHD) {
+  state.patientCrcl = crcl;
+  state.patientHD = Boolean(isHD);
+  persist();
+  renderRenalStatusBar();
+  renderDiseaseDetail();
+  if (state.tab === 'renal') renderRenalView();
+  if (state.tab === 'tools') {
+    const b = $('#tool-crcl-badge');
+    if (b) b.textContent = state.patientHD ? 'HD' : state.patientCrcl !== null ? `${state.patientCrcl}` : '—';
+  }
+}
+
+// ===== Global Event Delegation =====
+function bindEvents() {
+  // Tab navigation
+  document.addEventListener('click', (e) => {
+    const tabBtn = e.target.closest('[data-tab]');
+    if (tabBtn) {
+      setTab(tabBtn.dataset.tab);
+      return;
+    }
+
+    const starBtn = e.target.closest('[data-toggle-star]');
+    if (starBtn) {
+      e.stopPropagation();
+      const id = starBtn.dataset.toggleStar;
+      if (state.favorites.has(id)) {
+        state.favorites.delete(id);
+        showToast('즐겨찾기에서 해제했습니다.');
+      } else {
+        state.favorites.add(id);
+        showToast('즐겨찾기에 추가했습니다.');
+      }
+      persist();
+      renderDiseaseList();
+      renderDiseaseDetail();
+      if (state.tab === 'settings') renderSettingsView();
+      return;
+    }
+
+    const openBtn = e.target.closest('[data-open-disease]');
+    if (openBtn) {
+      openDisease(openBtn.dataset.openDisease);
+      return;
+    }
+
+    const catBtn = e.target.closest('[data-cat]');
+    if (catBtn) {
+      state.category = catBtn.dataset.cat;
+      renderCategoryStrip();
+      renderDiseaseList();
+      return;
+    }
+
+    const renalGrpBtn = e.target.closest('[data-renal-group]');
+    if (renalGrpBtn) {
+      state.renalGroup = renalGrpBtn.dataset.renalGroup;
+      renderRenalView();
+      return;
+    }
+
+    const copyBtn = e.target.closest('[data-copy]');
+    if (copyBtn) {
+      const txt = copyBtn.dataset.copy;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          copyBtn.textContent = '복사됨';
+          copyBtn.classList.add('copied');
+          showToast('EMR 처방 경로를 복사했습니다.');
+          setTimeout(() => {
+            copyBtn.textContent = '복사';
+            copyBtn.classList.remove('copied');
+          }, 1400);
+        });
+      } else {
+        showToast(txt);
+      }
+      return;
+    }
+
+    if (e.target.closest('#mobileBackBtn')) {
+      closeMobileDetail();
+      if (history.state?.view === 'detail') history.back();
+      return;
+    }
+
+    if (e.target.closest('#resetFilterBtn')) {
+      state.search = '';
+      state.category = 'all';
+      state.onlyFavs = false;
+      $('#diseaseSearch').value = '';
+      $('#diseaseSearchClear').classList.remove('visible');
+      renderCategoryStrip();
+      renderDiseaseList();
+      return;
+    }
+
+    const inlineToggle = e.target.closest('#inlineCalcToggle');
+    if (inlineToggle) {
+      const box = $('#inlineCalcContainer');
+      const calcId = inlineToggle.dataset.calcId;
+      if (box.hidden) {
+        box.innerHTML = renderInlineCalcBody(calcId);
+        box.hidden = false;
+        if (calcId === 'steroid') updateSteroid('inline-steroid');
+      } else {
+        box.hidden = true;
+      }
+      return;
+    }
+
+    const ageBtn = e.target.closest('.mcisaac-age');
+    if (ageBtn) {
+      const prefix = ageBtn.dataset.prefix;
+      $$(`.mcisaac-age[data-prefix="${prefix}"]`).forEach((b) => b.classList.remove('active'));
+      ageBtn.classList.add('active');
+      updateMcIsaac(prefix);
+      return;
+    }
+
+    const lacPreset = e.target.closest('.lactate-preset');
+    if (lacPreset) {
+      const prefix = lacPreset.dataset.prefix;
+      const mmolEl = $(`.lactate-mmol[data-prefix="${prefix}"]`);
+      if (mmolEl) {
+        mmolEl.value = lacPreset.dataset.mmol;
+        updateLactate(prefix, 'mmol');
+      }
+      return;
+    }
+
+    const toolSex = e.target.closest('.tool-sex');
+    if (toolSex) {
+      $$('.tool-sex').forEach((b) => b.classList.remove('active'));
+      toolSex.classList.add('active');
+      updateToolCrcl();
+      return;
+    }
+
+    const modalSex = e.target.closest('.modal-sex');
+    if (modalSex) {
+      $$('.modal-sex').forEach((b) => b.classList.remove('active'));
+      modalSex.classList.add('active');
+      updateModalCrcl();
+      return;
+    }
+
+    if (e.target.closest('#toolApplyCrcl')) {
+      const crcl = calcCockcroftGault({
+        age: $('#tool-age').value,
+        weight: $('#tool-wt').value,
+        scr: $('#tool-scr').value,
+        sex: $('.tool-sex.active')?.dataset.sex || 'M'
+      });
+      if (crcl === null) {
+        showToast('유효한 나이·체중·Cr 값을 입력해 주세요.');
+        return;
+      }
+      setPatientRenal(crcl, false);
+      showToast(`환자 CrCl ${crcl} mL/min 적용 완료`);
+      return;
+    }
+
+    if (e.target.closest('#toolSetHD')) {
+      setPatientRenal(null, true);
+      showToast('혈액투석(HD) 환자 기준 적용 완료');
+      return;
+    }
+
+    if (e.target.closest('#toolClearCrcl') || e.target.closest('#clearRenalBarBtn')) {
+      setPatientRenal(null, false);
+      showToast('환자 신기능 필터를 해제했습니다.');
+      return;
+    }
+
+    const themeBtn = e.target.closest('[data-set-theme]');
+    if (themeBtn) {
+      state.theme = themeBtn.dataset.setTheme;
+      persist();
+      applyThemeAndFont();
+      renderSettingsView();
+      return;
+    }
+
+    const fontBtn = e.target.closest('[data-set-font]');
+    if (fontBtn) {
+      state.font = fontBtn.dataset.setFont;
+      persist();
+      applyThemeAndFont();
+      renderSettingsView();
+      return;
+    }
+
+    if (e.target.closest('#pwaInstallBtn') && state.deferredPrompt) {
+      state.deferredPrompt.prompt();
+      state.deferredPrompt.userChoice.then(() => {
+        state.deferredPrompt = null;
+        renderSettingsView();
+      });
+      return;
+    }
+
+    const presetBtn = e.target.closest('[data-crcl-preset]');
+    if (presetBtn) {
+      const p = presetBtn.dataset.crclPreset;
+      if (p === 'hd') {
+        setPatientRenal(null, true);
+        showToast('혈액투석(HD) 적용됨');
+      } else if (p === 'clear') {
+        setPatientRenal(null, false);
+        showToast('신기능 적용 해제');
+      } else {
+        const val = parseFloat(p);
+        setPatientRenal(val, false);
+        showToast(`CrCl ${val} mL/min 구간 적용됨`);
+      }
+      closeCrclModal();
+      return;
+    }
+  });
+
+  // Change / Input delegation for calculators
+  document.addEventListener('change', (e) => {
+    if (e.target.classList.contains('curb-check')) {
+      updateCurb65(e.target.dataset.prefix);
+    } else if (e.target.classList.contains('mcisaac-check')) {
+      updateMcIsaac(e.target.dataset.prefix);
+    } else if (e.target.classList.contains('steroid-select')) {
+      updateSteroid(e.target.dataset.prefix);
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target.classList.contains('lactate-mmol')) {
+      updateLactate(e.target.dataset.prefix, 'mmol');
+    } else if (e.target.classList.contains('lactate-mg')) {
+      updateLactate(e.target.dataset.prefix, 'mg');
+    } else if (e.target.classList.contains('steroid-dose')) {
+      updateSteroid(e.target.dataset.prefix);
+    } else if (['tool-age', 'tool-wt', 'tool-scr'].includes(e.target.id)) {
+      updateToolCrcl();
+    } else if (e.target.id === 'tool-weight-kg') {
+      updateWeightDoses();
+    } else if (['modal-age', 'modal-wt', 'modal-scr'].includes(e.target.id)) {
+      updateModalCrcl();
+    }
+  });
+
+  // Search box (Diseases)
+  const searchEl = $('#diseaseSearch');
+  const clearEl = $('#diseaseSearchClear');
+  searchEl.addEventListener('input', (e) => {
+    state.search = e.target.value;
+    clearEl.classList.toggle('visible', Boolean(state.search));
+    renderDiseaseList();
+  });
+  clearEl.addEventListener('click', () => {
+    state.search = '';
+    searchEl.value = '';
+    clearEl.classList.remove('visible');
+    renderDiseaseList();
+    searchEl.focus();
+  });
+
+  $('#favFilterBtn').addEventListener('click', () => {
+    state.onlyFavs = !state.onlyFavs;
+    renderDiseaseList();
+  });
+
+  // Header actions
+  $('#brandHomeBtn').addEventListener('click', () => {
+    closeMobileDetail();
+    setTab('diseases');
+  });
+
+  $('#themeQuickBtn').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    persist();
+    applyThemeAndFont();
+    if (state.tab === 'settings') renderSettingsView();
+    showToast(state.theme === 'dark' ? '야간 다크 모드' : '라이트 모드');
+  });
+
+  $('#openCrclBtn').addEventListener('click', openCrclModal);
+  $('#closeCrclModal').addEventListener('click', closeCrclModal);
+  $('#crclModal').addEventListener('click', (e) => {
+    if (e.target.id === 'crclModal') closeCrclModal();
+  });
+  $('#modalApplyCalc').addEventListener('click', () => {
+    const crcl = calcCockcroftGault({
+      age: $('#modal-age').value,
+      weight: $('#modal-wt').value,
+      scr: $('#modal-scr').value,
+      sex: $('.modal-sex.active')?.dataset.sex || 'M'
+    });
+    if (crcl === null) {
+      showToast('나이·체중·혈청 Cr을 입력해 주세요.');
+      return;
+    }
+    setPatientRenal(crcl, false);
+    closeCrclModal();
+    showToast(`환자 CrCl ${crcl} mL/min 적용 완료`);
+  });
+
+  // Browser back button on mobile
+  window.addEventListener('popstate', () => {
+    if (state.mobileDetailOpen) {
+      closeMobileDetail();
+    }
+  });
+
+  // Online/offline listeners
+  window.addEventListener('online', () => {
+    showToast('온라인에 다시 연결되었습니다.');
+    if (state.tab === 'settings') renderSettingsView();
+  });
+  window.addEventListener('offline', () => {
+    showToast('오프라인 모드 — 저장된 자료로 계속 사용 가능합니다.');
+    if (state.tab === 'settings') renderSettingsView();
+  });
+
+  // PWA install prompt (Android Chrome / Edge)
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    state.deferredPrompt = e;
+    if (state.tab === 'settings') renderSettingsView();
+  });
+}
+
+// ===== Init =====
+function init() {
+  applyThemeAndFont();
+  renderRenalStatusBar();
+  renderUrgentStrip();
+  renderCategoryStrip();
+  renderDiseaseList();
+  renderDiseaseDetail();
+  renderToolsView();
+  bindEvents();
+
+  // Check initial hash
+  const hashId = location.hash.replace('#', '');
+  if (hashId && DISEASES.some((d) => d.id === hashId)) {
+    state.selectedId = hashId;
+    renderDiseaseList();
+    renderDiseaseDetail();
+  }
+
+  // Register Service Worker for 100% offline support (http/https only)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+}
+
+init();
+})();

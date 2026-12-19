@@ -1,0 +1,31 @@
+{
+  "name": "이화의료원 항생제 사용 포켓북 (EUMC ASP)",
+  "short_name": "항생제포켓북",
+  "description": "전공의·PA·응급의학과용 이화의료원 항생제 사용 가이드 및 신기능·HD 용량조절 오프라인 앱",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#006838",
+  "theme_color": "#006838",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

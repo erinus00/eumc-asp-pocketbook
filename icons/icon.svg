@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d824b"/>
+      <stop offset="100%" stop-color="#00522c"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Pocketbook silhouette -->
+  <rect x="116" y="88" width="280" height="336" rx="28" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-width="14"/>
+  <line x1="156" y1="92" x2="156" y2="420" stroke="#ffffff" stroke-width="10" stroke-opacity="0.7"/>
+  <!-- Medical cross -->
+  <rect x="252" y="148" width="44" height="124" rx="12" fill="#ffffff"/>
+  <rect x="212" y="188" width="124" height="44" rx="12" fill="#ffffff"/>
+  <!-- ASP label -->
+  <text x="274" y="362" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="68" font-weight="800" letter-spacing="4">ASP</text>
+</svg>
