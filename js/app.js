@@ -1,5 +1,13 @@
 (function () {
-  const { CATEGORIES, DISEASES, NO_ADJUST_DRUGS, RENAL_GROUPS, RENAL_META } = window.EUMC_ASP;
+  const { CATEGORIES, DISEASES, NO_ADJUST_DRUGS, RENAL_GROUPS, RENAL_META, APPENDIX_B_META, APPENDIX_B_PAGES } = window.EUMC_ASP;
+
+  // 앱 버전 · 자료 기준일 (지침 개정 시 sw.js의 CACHE_NAME과 함께 올려 주세요)
+  const APP_INFO = {
+    version: '1.1.0',
+    updated: '2026-12-21',
+    appendixA: '원내 신기능/HD 항균제 Guideline 2026.6',
+    appendixB: '2026-09-15 (초안)'
+  };
   const {
     calcCockcroftGault,
     calcWeightBasedDoses,
@@ -8,6 +16,7 @@
     getRenalBucketLabel,
     lactateMgToMmol,
     lactateMmolToMg,
+    matchRenalRow,
     renderCurb65Widget,
     renderLactateWidget,
     renderMcIsaacWidget,
@@ -28,7 +37,8 @@ function loadSaved() {
 const saved = loadSaved();
 
 const state = {
-  tab: 'diseases', // 'diseases' | 'renal' | 'tools' | 'settings'
+  tab: 'diseases', // 'diseases' | 'renal' | 'mdr' | 'tools' | 'settings'
+  mdrPage: 'genotype',
   category: 'all',
   search: '',
   onlyFavs: false,
@@ -91,6 +101,42 @@ function normalize(str) {
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+// ===== 환자 CrCl → 약제별 실제 구간 강조 =====
+function renalMatch(row) {
+  if (state.patientHD || state.patientCrcl === null || state.patientCrcl === undefined) return null;
+  return matchRenalRow(row, state.patientCrcl);
+}
+
+// 용량 셀 1칸. m = { hit, lines }; 셀 안에 구간이 여러 줄이면 해당 줄만 진하게, 나머지는 흐리게 표시
+function renalCell(text, m, extraCls = '') {
+  const hit = Boolean(m && m.hit);
+  const str = text === undefined || text === null ? '' : String(text);
+  let inner;
+  if (hit && m.lines) {
+    inner = str
+      .split('\n')
+      .map((ln, i) => `<span class="rl ${m.lines[i] ? 'rl-on' : 'rl-off'}">${escapeHtml(ln)}</span>`)
+      .join('');
+  } else {
+    inner = escapeHtml(str);
+  }
+  return `<td class="${hit ? 'col-hl' : ''} ${extraCls}">${inner}</td>`;
+}
+
+// ◎ ○ ✕ ⊕ 기호 색 입히기 (부록 B)
+function symHtml(text) {
+  return escapeHtml(text)
+    .replace(/◎/g, '<span class="sym sym-first">◎</span>')
+    .replace(/○/g, '<span class="sym sym-alt">○</span>')
+    .replace(/✕/g, '<span class="sym sym-no">✕</span>');
+}
+
+function matchesAppendixB(rawQuery) {
+  const q = normalize(rawQuery);
+  if (q.length < 2) return false;
+  return q.split(' ').some((tok) => tok.length >= 2 && APPENDIX_B_META.keywords.some((k) => k === tok || (tok.length >= 3 && k.includes(tok))));
 }
 
 function matchesDisease(d, q) {
@@ -157,7 +203,9 @@ function renderRenalStatusBar() {
     const txt = getRenalBucketLabel(state.patientCrcl, state.patientHD);
     pillBtn.classList.add('active-renal');
     pillBtn.innerHTML = `<span>${state.patientHD ? 'HD 투석' : `CrCl ${state.patientCrcl}`}</span>`;
-    label.innerHTML = `<strong>환자 신기능 적용 중:</strong> ${escapeHtml(txt)} — 모든 용량표의 해당 구간이 녹색으로 강조됩니다.`;
+    label.innerHTML = state.patientHD
+      ? `<strong>환자 신기능 적용 중:</strong> ${escapeHtml(txt)} — 부록 A·B의 혈액투석 열이 강조됩니다. 질환별 표에는 HD 용량이 없으니 부록 A를 확인하세요.`
+      : `<strong>환자 신기능 적용 중:</strong> ${escapeHtml(txt)} — 약제마다 다른 괄호( ) 구간에 맞는 칸·줄이 녹색으로 강조됩니다. 처방 전 괄호 구간을 직접 확인하세요.`;
     bar.classList.add('visible');
   } else {
     pillBtn.classList.remove('active-renal');
@@ -182,6 +230,7 @@ function setTab(tab) {
   });
 
   if (tab === 'renal') renderRenalView();
+  if (tab === 'mdr') renderMdrView();
   if (tab === 'settings') renderSettingsView();
   if (tab === 'diseases') {
     renderDiseaseList();
@@ -259,6 +308,19 @@ function renderCategoryStrip() {
 }
 
 function renderDiseaseList() {
+  renderDiseaseListCore();
+  if (matchesAppendixB(state.search)) {
+    $('#diseaseList').insertAdjacentHTML(
+      'afterbegin',
+      `<button type="button" class="mdr-hint" data-tab="mdr">
+        <strong>부록 B · 다제내성균 신규 항균제</strong>
+        <span>Ceftolozane-tazobactam · Ceftazidime-avibactam · Cefiderocol / 내성유전자별 선택 보기 →</span>
+      </button>`
+    );
+  }
+}
+
+function renderDiseaseListCore() {
   const filtered = getFilteredDiseases();
   $('#listCount').textContent = `총 ${filtered.length}개 질환`;
   const favBtn = $('#favFilterBtn');
@@ -356,17 +418,16 @@ function renderSection6(sec6, bucket) {
   }
 
   // Standard CrCl table
+  // 열 전체가 아니라, 약제별 괄호 구간에 실제로 해당하는 칸·줄만 강조한다 (HD는 부록 A 참조)
   const hlNormal = bucket === 'normal' ? 'col-hl' : '';
-  const hlMid = bucket === 'mid' ? 'col-hl' : '';
-  const hlLow = bucket === 'low' || bucket === 'hd' ? 'col-hl' : '';
-  const hlSpan = bucket === 'mid' || bucket === 'low' || bucket === 'hd' ? 'col-hl' : '';
+  const hlSpan = bucket === 'mid' || bucket === 'low' ? 'col-hl' : '';
 
   return `
     <section class="clin-sec">
       <h3 class="sec-heading"><span class="sec-num">6</span> 신기능 저하 시 용량 조절 <small style="font-weight:500;color:var(--text-muted);font-size:0.78rem;">( ) = CrCl, mL/min</small></h3>
       ${
         bucket === 'hd'
-          ? `<div class="no-adjust-bar" style="margin:0 0 8px;border-color:var(--ewha-green);"><strong>혈액투석(HD) 환자:</strong> 정확한 투석 용량(⊕ 투석 후 투여)은 하단 <strong>신기능·HD(부록 A)</strong> 탭에서 확인하세요.</div>`
+          ? `<div class="no-adjust-bar" style="margin:0 0 8px;border-color:var(--ewha-green);"><strong>혈액투석(HD) 환자:</strong> 이 표에는 HD 용량이 없습니다(CrCl &lt;10 용량과 다른 약제가 있음). 투석 용량(⊕ 투석 후 투여)은 <strong>신기능·HD(부록 A)</strong> 탭에서 확인하세요.</div>`
           : ''
       }
       <div class="table-scroll">
@@ -374,9 +435,9 @@ function renderSection6(sec6, bucket) {
           <thead>
             <tr>
               <th>약제</th>
-              <th class="${hlNormal}">정상</th>
-              <th class="${hlMid}">CrCl 10–50</th>
-              <th class="${hlLow}">CrCl &lt;10</th>
+              <th>정상</th>
+              <th>CrCl 10–50</th>
+              <th>CrCl &lt;10</th>
             </tr>
           </thead>
           <tbody>
@@ -392,12 +453,13 @@ function renderSection6(sec6, bucket) {
                   `;
                 }
                 const lowDanger = /avoid|not recommended|금기|권고 안 함/i.test(r.low);
+                const m = renalMatch(r);
                 return `
                   <tr>
                     <td>${escapeHtml(r.drug)}</td>
-                    <td class="${hlNormal}">${escapeHtml(r.normal)}</td>
-                    <td class="${hlMid}">${escapeHtml(r.mid)}</td>
-                    <td class="${hlLow} ${lowDanger ? 'avoid-cell' : ''}">${escapeHtml(r.low)}</td>
+                    ${renalCell(r.normal, m && m.normal)}
+                    ${renalCell(r.mid, m && m.mid)}
+                    ${renalCell(r.low, m && m.low, lowDanger ? 'avoid-cell' : '')}
                   </tr>
                 `;
               })
@@ -560,9 +622,6 @@ function renderRenalView() {
   const q = normalize(state.renalSearch);
   const bucket = getRenalBucket(state.patientCrcl, state.patientHD);
 
-  const hlNormal = bucket === 'normal' ? 'col-hl' : '';
-  const hlMid = bucket === 'mid' ? 'col-hl' : '';
-  const hlLow = bucket === 'low' ? 'col-hl' : '';
   const hlHd = bucket === 'hd' ? 'col-hl' : '';
 
   const groupChips = [
@@ -606,9 +665,9 @@ function renderRenalView() {
               <thead>
                 <tr>
                   <th>${escapeHtml(grp.colHeaders[0])}</th>
-                  <th class="${hlNormal}">${escapeHtml(grp.colHeaders[1])}</th>
-                  <th class="${hlMid}">${escapeHtml(grp.colHeaders[2])}</th>
-                  <th class="${hlLow}">${escapeHtml(grp.colHeaders[3])}</th>
+                  <th>${escapeHtml(grp.colHeaders[1])}</th>
+                  <th>${escapeHtml(grp.colHeaders[2])}</th>
+                  <th>${escapeHtml(grp.colHeaders[3])}</th>
                   <th class="${hlHd}">${escapeHtml(grp.colHeaders[4])}</th>
                 </tr>
               </thead>
@@ -618,6 +677,7 @@ function renderRenalView() {
                     const rel = findRelatedDiseases(r.drug);
                     const lowAvoid = /avoid|권고 안 함|not recommended|No data/i.test(r.low);
                     const hdAvoid = /avoid|권고 안 함/i.test(r.hd);
+                    const m = renalMatch(r);
                     return `
                       <tr>
                         <td>
@@ -638,9 +698,9 @@ function renderRenalView() {
                             }
                           </div>
                         </td>
-                        <td class="${hlNormal}">${escapeHtml(r.normal)}</td>
-                        <td class="${hlMid}">${escapeHtml(r.mid)}</td>
-                        <td class="${hlLow} ${lowAvoid ? 'avoid-cell' : ''}">${escapeHtml(r.low)}</td>
+                        ${renalCell(r.normal, m && m.normal)}
+                        ${renalCell(r.mid, m && m.mid)}
+                        ${renalCell(r.low, m && m.low, lowAvoid ? 'avoid-cell' : '')}
                         <td class="${hlHd} ${hdAvoid ? 'avoid-cell' : ''}">${escapeHtml(r.hd)}</td>
                       </tr>
                     `;
@@ -707,6 +767,7 @@ function renderRenalView() {
     <aside class="tips-box">
       <div class="tips-title">⚑ 중요 안내</div>
       <ul class="tips-list">
+        <li>환자 CrCl을 설정하면 약제별 괄호 구간에 맞는 칸·줄이 강조됩니다. 괄호가 없는 약제는 열 머리글 구간을 따르며, 어느 구간에도 들지 않으면 강조하지 않습니다.</li>
         <li>${escapeHtml(RENAL_META.vancoNotice)}</li>
         <li>${escapeHtml(RENAL_META.crrtNotice)}</li>
       </ul>
@@ -736,6 +797,119 @@ function renderRenalView() {
   }
 }
 
+// ===== Render Appendix B (다제내성균 신규 항균제) View =====
+function renderMdrBlock(b) {
+  if (b.type === 'lead') {
+    return `<div class="mdr-lead"><strong>${escapeHtml(b.label)}</strong> ${escapeHtml(b.text)}</div>`;
+  }
+  if (b.type === 'callout') {
+    return `
+      <aside class="${b.kind === 'warn' ? 'tips-box' : 'info-box'}">
+        <div class="${b.kind === 'warn' ? 'tips-title' : 'info-title'}">${escapeHtml(b.title)}</div>
+        <ul class="${b.kind === 'warn' ? 'tips-list' : 'bullet-list'}">
+          ${b.items.map((it) => `<li>${escapeHtml(it)}</li>`).join('')}
+        </ul>
+      </aside>`;
+  }
+  if (b.type === 'table') {
+    return `
+      ${b.title ? `<h3 class="mdr-h3">${escapeHtml(b.title)}</h3>` : ''}
+      <div class="table-scroll">
+        <table class="renal-table mdr-table">
+          <thead><tr>${b.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${b.rows.map((r) => `<tr>${r.map((c) => `<td>${symHtml(c)}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${b.caption ? `<p class="mdr-caption">${escapeHtml(b.caption)}</p>` : ''}`;
+  }
+  if (b.type === 'renal') {
+    const hlHd = state.patientHD ? 'col-hl' : '';
+    return `
+      <h3 class="mdr-h3">${escapeHtml(b.title)}</h3>
+      ${b.note ? `<p class="mdr-caption">${escapeHtml(b.note)}</p>` : ''}
+      <div class="table-scroll">
+        <table class="renal-table">
+          <thead><tr>${b.colHeaders.map((h, i) => `<th class="${i === 4 ? hlHd : ''}">${escapeHtml(h)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${b.rows
+              .map((r) => {
+                const m = renalMatch(r);
+                return `
+                  <tr>
+                    <td>${escapeHtml(r.drug)}</td>
+                    ${renalCell(r.normal, m && m.normal)}
+                    ${renalCell(r.mid, m && m.mid)}
+                    ${renalCell(r.low, m && m.low, /자료 없음/.test(r.low) ? 'avoid-cell' : '')}
+                    <td class="${hlHd}">${escapeHtml(r.hd)}</td>
+                  </tr>`;
+              })
+              .join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+  if (b.type === 'crcl') {
+    const hasCrcl = !state.patientHD && state.patientCrcl !== null && state.patientCrcl !== undefined;
+    const c = hasCrcl ? Math.round(state.patientCrcl) : null;
+    return `
+      <h3 class="mdr-h3">${escapeHtml(b.title)}</h3>
+      ${b.note ? `<p class="mdr-caption">${escapeHtml(b.note)}</p>` : ''}
+      <div class="table-scroll">
+        <table class="renal-table">
+          <thead><tr>${b.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${b.rows
+              .map((r) => {
+                const on = state.patientHD ? Boolean(r.hd) : hasCrcl && c >= r.lo && c <= r.hi;
+                const cls = on ? 'col-hl' : '';
+                return `<tr><td class="${cls}">${escapeHtml(r.label)}</td><td class="${cls}"><strong>${escapeHtml(r.dose)}</strong></td><td class="${cls}">${escapeHtml(r.note)}</td></tr>`;
+              })
+              .join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+  return '';
+}
+
+function renderMdrView() {
+  const page = APPENDIX_B_PAGES.find((p) => p.id === state.mdrPage) || APPENDIX_B_PAGES[0];
+  $('#mdrContent').innerHTML = `
+    <div class="section-hero">
+      <h2>${escapeHtml(APPENDIX_B_META.title)}</h2>
+      <p>${escapeHtml(APPENDIX_B_META.subtitle)} · 개정일 ${escapeHtml(APPENDIX_B_META.revised)}</p>
+      <div class="legend-row">
+        ${APPENDIX_B_META.legend.map((l) => `<span class="legend-pill"><strong>${symHtml(l.symbol)}</strong>${escapeHtml(l.text)}</span>`).join('')}
+      </div>
+      <p class="mdr-abbr">${escapeHtml(APPENDIX_B_META.abbreviations)}</p>
+    </div>
+
+    <div class="cat-strip">
+      ${APPENDIX_B_PAGES.map(
+        (p) => `<button type="button" class="cat-chip ${p.id === page.id ? 'active' : ''}" data-mdr-page="${p.id}">${escapeHtml(p.chip)}</button>`
+      ).join('')}
+    </div>
+
+    <section class="renal-group-card mdr-page">
+      <div class="mdr-eyebrow">${escapeHtml(page.eyebrow)}</div>
+      <h3 class="mdr-title">${escapeHtml(page.title)}</h3>
+      <p class="mdr-sub">${escapeHtml(page.subtitle)}</p>
+      ${page.blocks.map(renderMdrBlock).join('')}
+      <p class="mdr-source">${escapeHtml(page.source)}</p>
+    </section>
+
+    <aside class="tips-box">
+      <div class="tips-title">⚑ 사용 전 확인</div>
+      <ul class="tips-list">
+        <li>세 약제 모두 감염내과와 협의 후 처방합니다. 급여·허가 문구와 약가는 변경될 수 있으므로 최신 고시를 확인하십시오.</li>
+        <li>본 부록은 ${escapeHtml(APPENDIX_B_META.revised)} 기준이며, CRRT 환자는 이 표의 대상이 아닙니다(약제부 협의).</li>
+      </ul>
+    </aside>
+  `;
+}
+
 // ===== Render Tools View =====
 function renderToolsView() {
   $('#toolsGrid').innerHTML = `
@@ -743,7 +917,7 @@ function renderToolsView() {
       <div class="calc-card-head">
         <div>
           <h4>CrCl 계산기 (Cockcroft-Gault)</h4>
-          <p class="calc-sub">계산 후 적용하면 모든 질환·부록 표의 해당 구간이 자동 강조됩니다.</p>
+          <p class="calc-sub">계산 후 적용하면 모든 질환·부록 표에서 약제별 괄호 구간에 맞는 칸이 강조됩니다.</p>
         </div>
         <div class="calc-score-badge" id="tool-crcl-badge">${state.patientHD ? 'HD' : state.patientCrcl !== null ? `${state.patientCrcl}` : '—'}</div>
       </div>
@@ -1075,7 +1249,9 @@ function renderSettingsView() {
         </div>
         <ul class="bullet-list" style="font-size:0.84rem;">
           <li><strong>원본 자료:</strong> 이화의료원 항생제 사용 포켓북 (EUMC ASP) p.1–30</li>
-          <li><strong>부록 A 근거:</strong> 원내 신기능/HD 항균제 Guideline 2026.6</li>
+          <li><strong>부록 A 근거:</strong> ${escapeHtml(APP_INFO.appendixA)}</li>
+          <li><strong>부록 B (다제내성균 신규 항균제):</strong> 개정일 ${escapeHtml(APP_INFO.appendixB)}</li>
+          <li><strong>앱 버전:</strong> v${escapeHtml(APP_INFO.version)} · 자료 갱신 ${escapeHtml(APP_INFO.updated)} — 오프라인 캐시로 이전 판이 보일 수 있으니, 온라인 상태에서 앱을 한 번 다시 열어 최신 판인지 확인하십시오.</li>
           <li>본 앱은 원내 의료진의 신속한 처방 참고를 위해 제작되었으며, 중증·특수 환자(CRRT, 임신, 소아, 다제내성균 등)에서는 최신 원내 지침, 병동 antibiogram, 약제부 TDM 및 감염내과 협진을 우선하십시오.</li>
         </ul>
       </div>
@@ -1102,7 +1278,7 @@ function updateModalCrcl() {
   });
   const out = $('#modal-crcl-preview');
   if (crcl === null) {
-    out.textContent = '값을 입력하거나 아래 빠른 구간을 선택하세요.';
+    out.textContent = '나이·체중·혈청 Cr을 입력하면 CrCl이 계산됩니다.';
     return;
   }
   out.innerHTML = `계산된 CrCl: <strong>${crcl} mL/min</strong>`;
@@ -1115,6 +1291,7 @@ function setPatientRenal(crcl, isHD) {
   renderRenalStatusBar();
   renderDiseaseDetail();
   if (state.tab === 'renal') renderRenalView();
+  if (state.tab === 'mdr') renderMdrView();
   if (state.tab === 'tools') {
     const b = $('#tool-crcl-badge');
     if (b) b.textContent = state.patientHD ? 'HD' : state.patientCrcl !== null ? `${state.patientCrcl}` : '—';
@@ -1311,6 +1488,13 @@ function bindEvents() {
       return;
     }
 
+    const mdrChip = e.target.closest('[data-mdr-page]');
+    if (mdrChip) {
+      state.mdrPage = mdrChip.dataset.mdrPage;
+      renderMdrView();
+      return;
+    }
+
     const presetBtn = e.target.closest('[data-crcl-preset]');
     if (presetBtn) {
       const p = presetBtn.dataset.crclPreset;
@@ -1397,6 +1581,21 @@ function bindEvents() {
   $('#crclModal').addEventListener('click', (e) => {
     if (e.target.id === 'crclModal') closeCrclModal();
   });
+  const applyDirectCrcl = () => {
+    const v = parseFloat($('#modal-crcl-direct').value);
+    if (Number.isNaN(v) || v < 0 || v > 300) {
+      showToast('CrCl 값을 0–300 사이로 입력해 주세요.');
+      return;
+    }
+    setPatientRenal(Math.round(v * 10) / 10, false);
+    closeCrclModal();
+    showToast(`CrCl ${Math.round(v * 10) / 10} mL/min 적용됨`);
+  };
+  $('#modalApplyDirect').addEventListener('click', applyDirectCrcl);
+  $('#modal-crcl-direct').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyDirectCrcl();
+  });
+
   $('#modalApplyCalc').addEventListener('click', () => {
     const crcl = calcCockcroftGault({
       age: $('#modal-age').value,
@@ -1441,6 +1640,8 @@ function bindEvents() {
 // ===== Init =====
 function init() {
   applyThemeAndFont();
+  const brandSub = $('.brand-title span');
+  if (brandSub) brandSub.textContent = `EUMC ASP · 원내 의료진용 · v${APP_INFO.version}`;
   renderRenalStatusBar();
   renderUrgentStrip();
   renderCategoryStrip();

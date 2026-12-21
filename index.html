@@ -36,6 +36,7 @@
       <nav class="desktop-nav" aria-label="주 메뉴">
         <button type="button" class="desktop-nav-btn active" data-tab="diseases">질환별 가이드 (30)</button>
         <button type="button" class="desktop-nav-btn" data-tab="renal">신기능 · HD (부록 A)</button>
+        <button type="button" class="desktop-nav-btn" data-tab="mdr">신규 항균제 (부록 B)</button>
         <button type="button" class="desktop-nav-btn" data-tab="tools">임상 계산기</button>
         <button type="button" class="desktop-nav-btn" data-tab="settings">즐겨찾기 · 설정</button>
       </nav>
@@ -95,6 +96,11 @@
       <div class="page-pad" id="renalContent"></div>
     </section>
 
+    <!-- View 2b: Appendix B New Antimicrobials for MDR Gram-negatives -->
+    <section id="view-mdr" class="view-section" aria-label="부록 B 다제내성균 신규 항균제">
+      <div class="page-pad" id="mdrContent"></div>
+    </section>
+
     <!-- View 3: Clinical Calculators -->
     <section id="view-tools" class="view-section" aria-label="임상 계산기">
       <div class="page-pad">
@@ -127,6 +133,12 @@
         </svg>
         <span>신기능·HD</span>
       </button>
+      <button type="button" class="tab-btn" data-tab="mdr">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l7 3v5c0 4.6-2.9 8.3-7 10-4.1-1.7-7-5.4-7-10V6l7-3Z"/><path d="M12 9v6"/><path d="M9 12h6"/>
+        </svg>
+        <span>내성균 신약</span>
+      </button>
       <button type="button" class="tab-btn" data-tab="tools">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="8" x2="8.01" y1="10" y2="10"/><line x1="12" x2="12.01" y1="10" y2="10"/><line x1="16" x2="16.01" y1="10" y2="10"/><line x1="8" x2="8.01" y1="14" y2="14"/><line x1="12" x2="12.01" y1="14" y2="14"/><line x1="16" x2="16.01" y1="14" y2="14"/><line x1="8" x2="16" y1="18" y2="18"/>
@@ -137,7 +149,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
         </svg>
-        <span>즐겨찾기·설정</span>
+        <span>즐겨찾기</span>
       </button>
     </div>
   </nav>
@@ -149,12 +161,17 @@
         <h3 id="crclModalTitle">환자 신기능 (CrCl / HD) 빠른 설정</h3>
         <button type="button" class="close-x" id="closeCrclModal" aria-label="닫기">×</button>
       </div>
-      <p class="calc-sub" style="margin-bottom:10px;">환자 신기능을 설정하면 모든 질환과 부록 A의 해당 용량 열이 자동 강조됩니다.</p>
+      <p class="calc-sub" style="margin-bottom:10px;">환자 CrCl을 설정하면 모든 용량표에서 약제별 괄호( ) 구간에 맞는 칸·줄이 강조됩니다. 약제마다 구간 경계가 다르므로 실제 수치를 입력하세요.</p>
+
+      <div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:10px;">
+        <label class="input-field" style="flex:1;">
+          <span>CrCl 직접 입력 (mL/min)</span>
+          <input type="number" id="modal-crcl-direct" inputmode="decimal" min="0" max="300" step="1" placeholder="예: 45" />
+        </label>
+        <button type="button" class="primary-btn" id="modalApplyDirect">적용</button>
+      </div>
 
       <div class="quick-chips" style="margin-bottom:14px;">
-        <button type="button" class="mini-chip" data-crcl-preset="75">정상 (&gt;50)</button>
-        <button type="button" class="mini-chip" data-crcl-preset="35">CrCl 10–50</button>
-        <button type="button" class="mini-chip" data-crcl-preset="8">CrCl &lt;10</button>
         <button type="button" class="mini-chip" data-crcl-preset="hd">혈액투석 (HD)</button>
         <button type="button" class="mini-chip" data-crcl-preset="clear">해제</button>
       </div>
@@ -183,7 +200,7 @@
           </div>
         </div>
         <div class="calc-result" id="modal-crcl-preview" style="margin-top:10px;">
-          값을 입력하거나 위 빠른 구간을 선택하세요.
+          나이·체중·혈청 Cr을 입력하면 CrCl이 계산됩니다.
         </div>
         <button type="button" class="primary-btn" id="modalApplyCalc" style="width:100%;margin-top:10px;">계산된 CrCl 적용</button>
       </div>
@@ -195,6 +212,7 @@
 
   <script src="./js/data/diseases.js"></script>
   <script src="./js/data/renal.js"></script>
+  <script src="./js/data/newdrugs.js"></script>
   <script src="./js/tools.js"></script>
   <script src="./js/app.js"></script>
 </body>

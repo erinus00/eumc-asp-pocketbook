@@ -22,9 +22,76 @@ function getRenalBucket(crcl, isHD) {
 function getRenalBucketLabel(crcl, isHD) {
   if (isHD) return '혈액투석 (HD)';
   if (crcl === null || crcl === undefined) return '';
-  if (crcl > 50) return `CrCl ${crcl} mL/min (정상 >50)`;
-  if (crcl >= 10) return `CrCl ${crcl} mL/min (감소 10–50)`;
-  return `CrCl ${crcl} mL/min (<10)`;
+  return `CrCl ${crcl} mL/min`;
+}
+
+// ===== 약제별 CrCl 구간 매칭 =====
+// 용량표 셀의 "(30–60)", "(>60)", "(<11)", "(≤15)" 표기를 읽어 환자 CrCl이 실제로 속하는
+// 줄만 강조하기 위한 함수. 약제마다 구간 경계가 다르므로(예: cefepime >60, pip/tazo <20)
+// 고정 3구간(>50 / 10–50 / <10)으로 열 전체를 강조하면 다른 용량이 강조될 수 있다.
+const CRCL_RANGE_RE = /\(\s*(?:(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)|([<>≤≥])\s*(\d+(?:\.\d+)?))\s*\)/;
+
+function parseCrclRange(line) {
+  const m = CRCL_RANGE_RE.exec(String(line || ''));
+  if (!m) return null;
+  if (m[1] !== undefined) return { lo: parseFloat(m[1]), hi: parseFloat(m[2]) };
+  const n = parseFloat(m[4]);
+  if (m[3] === '>') return { lo: n + 1, hi: Infinity };
+  if (m[3] === '≥') return { lo: n, hi: Infinity };
+  if (m[3] === '<') return { lo: -Infinity, hi: n - 1 };
+  return { lo: -Infinity, hi: n };
+}
+
+// row: { normal, mid, low } 문자열. 반환: 각 열의 { hit, lines } (lines = 줄별 강조 여부, 전체 강조면 null)
+// CrCl은 정수로 반올림해 비교한다 (구간 표기가 정수 단위이므로).
+function matchRenalRow(row, crcl) {
+  const keys = ['normal', 'mid', 'low'];
+  const out = { normal: { hit: false, lines: null }, mid: { hit: false, lines: null }, low: { hit: false, lines: null } };
+  if (crcl === null || crcl === undefined || Number.isNaN(crcl)) return out;
+  const c = Math.round(crcl);
+  const all = [];
+  const cells = {};
+  let explicit = false;
+
+  keys.forEach((k) => {
+    const lines = String(row[k] === undefined || row[k] === null ? '' : row[k]).split('\n');
+    let current = null;
+    let hasRanges = false;
+    const on = lines.map((ln) => {
+      const r = parseCrclRange(ln);
+      if (r) {
+        current = r;
+        hasRanges = true;
+        all.push(r);
+      }
+      return Boolean(current && c >= current.lo && c <= current.hi);
+    });
+    cells[k] = { hasRanges, on };
+    if (on.some(Boolean)) explicit = true;
+  });
+
+  if (explicit) {
+    keys.forEach((k) => {
+      const on = cells[k].on;
+      if (on.some(Boolean)) out[k] = { hit: true, lines: on.every(Boolean) ? null : on };
+    });
+    return out;
+  }
+
+  // 구간 표기가 전혀 없는 약제: 열 머리글의 기본 구간(>50 / 10–50 / <10)을 따른다.
+  if (all.length === 0) {
+    const b = getRenalBucket(crcl, false);
+    if (b && out[b]) out[b] = { hit: true, lines: null };
+    return out;
+  }
+
+  // 구간 표기는 있으나 환자 CrCl이 어느 괄호에도 속하지 않는 경우:
+  // 괄호가 없는 칸이 "나머지 구간"을 뜻할 때만 그 칸을 강조하고, 아니면 강조하지 않는다.
+  const above = all.every((r) => r.hi < c);
+  const below = all.every((r) => r.lo > c);
+  const target = above ? 'normal' : below ? 'low' : 'mid';
+  if (!cells[target].hasRanges) out[target] = { hit: true, lines: null };
+  return out;
 }
 
 // 전신 스테로이드 등가 비율 (Prednisone 20 mg 기준 — 포켓북 p.23)
@@ -278,6 +345,8 @@ window.EUMC_ASP.tools = {
   calcCockcroftGault,
   getRenalBucket,
   getRenalBucketLabel,
+  parseCrclRange,
+  matchRenalRow,
   STEROID_EQUIV,
   convertSteroidToPrednisone,
   LACTATE_FACTOR,
