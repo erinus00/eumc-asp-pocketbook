@@ -1590,7 +1590,7 @@ body.mobile-detail-open .detail-pane {
 
 .bottom-tabs-inner {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   height: var(--tabbar-h);
 }
 
@@ -1782,5 +1782,178 @@ body.mobile-detail-open .detail-pane {
   .detail-card {
     box-shadow: none;
     border: none;
+  }
+}
+
+
+/* ===== v1.1.0 — 약제별 CrCl 구간 줄 단위 강조 ===== */
+.renal-table td .rl {
+  display: block;
+}
+
+.renal-table td .rl-on {
+  font-weight: 800;
+}
+
+.renal-table td .rl-off {
+  opacity: 0.45;
+}
+
+/* ===== v1.1.0 — 부록 B (다제내성균 신규 항균제) ===== */
+.mdr-page {
+  padding: 14px;
+}
+
+.mdr-eyebrow {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ewha-green-dark);
+  letter-spacing: 0.01em;
+}
+
+[data-theme="dark"] .mdr-eyebrow {
+  color: var(--ewha-green-light);
+}
+
+.mdr-title {
+  margin: 2px 0 2px;
+  font-size: 1.18rem;
+  font-weight: 900;
+}
+
+.mdr-sub {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--ewha-green);
+}
+
+.mdr-h3 {
+  margin: 16px 0 4px;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.mdr-caption,
+.mdr-abbr,
+.mdr-source {
+  margin: 4px 0 8px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.mdr-source {
+  margin-top: 14px;
+  text-align: right;
+}
+
+.mdr-lead {
+  background: var(--hl-bg);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  margin-bottom: 12px;
+}
+
+.mdr-lead strong {
+  color: var(--ewha-green-dark);
+  margin-right: 4px;
+}
+
+[data-theme="dark"] .mdr-lead strong {
+  color: var(--ewha-green-light);
+}
+
+.mdr-table td {
+  vertical-align: top;
+}
+
+.sym {
+  font-weight: 900;
+}
+
+.sym-first {
+  color: var(--ewha-green);
+}
+
+.sym-alt {
+  color: #2c6fb5;
+}
+
+.sym-no {
+  color: #c0392b;
+}
+
+[data-theme="dark"] .sym-alt {
+  color: #6ea8e6;
+}
+
+[data-theme="dark"] .sym-no {
+  color: #ef7d70;
+}
+
+.info-box {
+  background: var(--hl-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-top: 12px;
+}
+
+.info-title {
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: var(--ewha-green-dark);
+  margin-bottom: 6px;
+}
+
+[data-theme="dark"] .info-title {
+  color: var(--ewha-green-light);
+}
+
+.info-box .bullet-list {
+  font-size: 0.84rem;
+}
+
+.mdr-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--ewha-green);
+  background: var(--hl-bg);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+}
+
+.mdr-hint strong {
+  font-size: 0.88rem;
+  color: var(--ewha-green-dark);
+}
+
+[data-theme="dark"] .mdr-hint strong {
+  color: var(--ewha-green-light);
+}
+
+@media (max-width: 380px) {
+  .tab-btn {
+    font-size: 0.66rem;
+  }
+}
+
+/* 탭 5개: 좁은 데스크톱·가로 태블릿에서 메뉴 줄바꿈 방지 */
+.desktop-nav-btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 1240px) {
+  .desktop-nav-btn {
+    padding: 7px 8px;
+    font-size: 0.76rem;
   }
 }
