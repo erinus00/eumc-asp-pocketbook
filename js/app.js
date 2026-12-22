@@ -3,8 +3,8 @@
 
   // 앱 버전 · 자료 기준일 (지침 개정 시 sw.js의 CACHE_NAME과 함께 올려 주세요)
   const APP_INFO = {
-    version: '1.1.0',
-    updated: '2026-12-21',
+    version: '1.2.0',
+    updated: '2026-12-22',
     appendixA: '원내 신기능/HD 항균제 Guideline 2026.6',
     appendixB: '2026-09-15 (초안)'
   };
@@ -17,6 +17,12 @@
     lactateMgToMmol,
     lactateMmolToMg,
     matchRenalRow,
+    calcVancomycin,
+    interpretCsf,
+    interpretSynovial,
+    renderVancoWidget,
+    renderCsfWidget,
+    renderSynovialWidget,
     renderCurb65Widget,
     renderLactateWidget,
     renderMcIsaacWidget,
@@ -486,6 +492,10 @@ function getInlineCalcButtonLabel(calcId) {
       return 'Lactate (mmol/L ↔ mg/dL) 바로 변환';
     case 'steroid':
       return '스테로이드 등가용량 바로 계산';
+    case 'csf':
+      return 'CSF 결과 판정기 열기 (세균성 · 바이러스성 · 결핵성 · 진균성)';
+    case 'synovial':
+      return '관절액 결과 판정기 열기';
     default:
       return '계산기 열기';
   }
@@ -496,6 +506,8 @@ function renderInlineCalcBody(calcId) {
   if (calcId === 'mcisaac') return renderMcIsaacWidget('inline-mcisaac');
   if (calcId === 'lactate') return renderLactateWidget('inline-lactate');
   if (calcId === 'steroid') return renderSteroidWidget('inline-steroid');
+  if (calcId === 'csf') return renderCsfWidget('inline-csf');
+  if (calcId === 'synovial') return renderSynovialWidget('inline-syn');
   return '';
 }
 
@@ -525,7 +537,7 @@ function renderDiseaseDetail() {
           <span class="detail-cat">${escapeHtml(d.categoryLabel)}</span>
           <div style="display:flex;gap:6px;align-items:center;">
             ${d.urgent ? `<span class="urgent-badge">${escapeHtml(d.urgentTag || '응급')}</span>` : ''}
-            <span class="page-tag">p.${d.page} / 30</span>
+            <span class="page-tag">p.${d.page} / ${DISEASES.length}</span>
           </div>
         </div>
         <h1 class="detail-title">
@@ -534,13 +546,17 @@ function renderDiseaseDetail() {
         <p class="detail-eng">${escapeHtml(d.english)}</p>
       </header>
 
-      <div class="order-path-box">
+      ${
+        d.orderPath
+          ? `<div class="order-path-box">
         <div class="order-path-text">
           <span class="order-path-badge">항생제처방</span>
           <span>${escapeHtml(d.orderPath)}</span>
         </div>
         <button type="button" class="copy-btn" data-copy="${escapeHtml(d.orderPath)}">복사</button>
-      </div>
+      </div>`
+          : ''
+      }
 
       <section class="clin-sec">
         <h3 class="sec-heading"><span class="sec-num">1</span> ${escapeHtml(d.sec1.title)}</h3>
@@ -950,8 +966,11 @@ function renderToolsView() {
       </div>
     </div>
 
+    ${renderVancoWidget('tool-vanco', { crcl: state.patientCrcl, hd: state.patientHD })}
     ${renderCurb65Widget('tool-curb')}
     ${renderMcIsaacWidget('tool-mcisaac')}
+    ${renderCsfWidget('tool-csf')}
+    ${renderSynovialWidget('tool-syn')}
     ${renderLactateWidget('tool-lactate')}
     ${renderSteroidWidget('tool-steroid')}
 
@@ -971,6 +990,9 @@ function renderToolsView() {
   `;
 
   updateToolCrcl();
+  updateVanco('tool-vanco');
+  updateCsf('tool-csf');
+  updateSynovial('tool-syn');
   updateSteroid('tool-steroid');
   updateWeightDoses();
 }
@@ -1091,6 +1113,192 @@ function updateLactate(prefix, source) {
     res.classList.remove('warn');
   }
   res.innerHTML = `<strong>${mmolVal} mmol/L = ${mgVal} mg/dL</strong> — ${msg}`;
+}
+
+// ===== Vancomycin 초기 용량 =====
+function updateVanco(prefix) {
+  const res = $(`#${prefix}-result`);
+  if (!res) return;
+  const mode = $(`#${prefix}-mode`).value;
+  const crclEl = $(`#${prefix}-crcl`);
+  crclEl.disabled = mode === 'hd';
+  const out = calcVancomycin({
+    weight: $(`#${prefix}-wt`).value,
+    crcl: crclEl.value,
+    isHD: mode === 'hd',
+    targetAuc: $(`#${prefix}-auc`).value
+  });
+  res.classList.remove('warn');
+  if (!out) {
+    res.innerHTML = '실제 체중(30–300 kg)을 입력해 주세요.';
+    return;
+  }
+  const mg = (v) => `${Math.round(v).toLocaleString()} mg`;
+  const loadLine = `<div><strong>부하 용량: ${mg(out.loading.dose)}</strong> 1회 (25 mg/kg · 범위 20–35 mg/kg = ${mg(out.loading.low)}–${mg(out.loading.high)} · 최대 3,000 mg)</div>
+    <div class="calc-note">부하는 중증 감염(패혈증 · 수막염 · 심내막염 · 폐렴 등)에서 고려 · 비만은 20–25 mg/kg</div>`;
+  const tail = `<ul class="calc-notes">
+      <li>집단 약동학 추정치에 따른 <strong>초기 제안</strong>입니다. 첫 24–48시간 안에 약제부 TDM(AUC)을 의뢰해 용량 · 간격을 확정하십시오.</li>
+      <li>신기능 변동 · 중환자(과여과) · 비만 · 고령 · 저체중에서는 오차가 큽니다. 수막염은 p.15 용량(45–60 mg/kg/일)을 따르십시오.</li>
+      <li>1회 1 g 이하는 1시간 이상, 그보다 많으면 10 mg/분 이하 속도로 주입합니다.</li>
+    </ul>`;
+
+  if (out.mode === 'hd') {
+    res.innerHTML = `
+      <div><strong>부하 용량: ${mg(out.loading.dose)}</strong> 1회 (25 mg/kg · 최대 3,000 mg)</div>
+      <div><strong>유지 용량: ${out.hdMaint.low === out.hdMaint.high ? mg(out.hdMaint.high) : `${mg(out.hdMaint.low)}–${mg(out.hdMaint.high)}`}</strong> (7.5–10 mg/kg) 매 투석 종료 후 ⊕</div>
+      <div class="calc-note">목표: 투석 전 농도 15–20 mg/L · 투석막 종류와 투여 시점(투석 중/후)에 따라 달라지므로 약제부 TDM으로 조정</div>
+      ${tail}`;
+    return;
+  }
+  if (out.mode === 'need-crcl') {
+    res.innerHTML = `${loadLine}
+      <div style="margin-top:6px;">유지 용량을 계산하려면 CrCl을 입력해 주세요. (통상 15–20 mg/kg = ${mg(out.conv.low)}–${mg(out.conv.high)} q8–12h)</div>`;
+    return;
+  }
+  if (out.mode === 'tdm-only') {
+    res.classList.add('warn');
+    res.innerHTML = `${loadLine}
+      <div style="margin-top:6px;"><strong>유지 용량: CrCl &lt;10 — 고정 간격을 제안하지 않습니다.</strong> 부하 후 24–48시간에 농도를 측정하고, 농도가 15–20 mg/L 아래로 내려오면 재투여(약제부 TDM).</div>
+      <div class="calc-note">추정 반감기 약 ${Math.round(out.halfLife)}시간</div>
+      ${tail}`;
+    return;
+  }
+  const offTarget = out.auc < 400 || out.auc > 600;
+  const highPerKg = out.mgkg > 20;
+  res.classList.toggle('warn', offTarget);
+  res.innerHTML = `${loadLine}
+    <div style="margin-top:6px;"><strong>유지 용량: ${mg(out.dose)} q${out.tau}h</strong> (${out.mgkg.toFixed(1)} mg/kg/회 · 1일 ${mg(out.daily)})</div>
+    <div>예상 AUC<sub>24</sub> ≈ <strong>${Math.round(out.auc)}</strong> mg·h/L (목표 ${out.targetAuc} · 허용 400–600)${offTarget ? ' — <span style="color:var(--danger);font-weight:800;">목표 범위를 벗어남: 용량 한도에 걸렸습니다. TDM 필수</span>' : ''}</div>
+    <div class="calc-note">추정 청소율 ${out.clLh.toFixed(2)} L/h · 반감기 약 ${out.halfLife.toFixed(1)}시간 (Matzke 식) / 통상 범위 15–20 mg/kg = ${mg(out.conv.low)}–${mg(out.conv.high)}</div>
+    ${highPerKg ? '<div class="calc-note" style="color:var(--danger);font-weight:700;">체중당 용량이 20 mg/kg/회를 넘습니다 — 입력한 CrCl과 체중을 다시 확인하십시오.</div>' : ''}
+    ${tail}`;
+}
+
+// ===== CSF 결과 판정 =====
+function fitMark(pts) {
+  if (pts === null || pts === undefined) return '<span class="fit-na">–</span>';
+  if (pts === 2) return '<span class="sym sym-first">◎</span>';
+  if (pts === 1) return '<span class="sym sym-alt">○</span>';
+  return '<span class="sym sym-no">✕</span>';
+}
+
+function updateCsf(prefix) {
+  const res = $(`#${prefix}-result`);
+  if (!res) return;
+  const out = interpretCsf({
+    wbc: $(`#${prefix}-wbc`).value,
+    pmn: $(`#${prefix}-pmn`).value,
+    protein: $(`#${prefix}-protein`).value,
+    glucose: $(`#${prefix}-glucose`).value,
+    serumGlucose: $(`#${prefix}-serum`).value
+  });
+  res.classList.remove('warn');
+  if (!out) {
+    res.innerHTML = 'CSF WBC · protein · glucose를 입력하면 판정 결과가 표시됩니다. 호중구 %와 혈청 glucose를 함께 넣으면 더 정확합니다.';
+    return;
+  }
+  let headline;
+  let strongLine = '';
+  const bacterialClose = out.close.some((r) => r.id === 'bacterial');
+  if (out.strong.length && bacterialClose) {
+    res.classList.add('warn');
+    headline = `<div><strong style="color:var(--danger);">세균성 수막염 강력 시사</strong> — ${out.strong.map(escapeHtml).join(' · ')} (급성 수막염에서 각 항목 단독으로 세균성 가능성 ≥99%)</div>`;
+  } else if (out.normal) {
+    headline = '<div><strong>정상 범위</strong> — WBC ≤5 · protein ≤45 · glucose 정상. 초기 감염 · 면역저하에서는 정상일 수 있어 임상 양상으로 판단합니다.</div>';
+  } else if (out.close.length > 1) {
+    headline = `<div><strong>${out.close.map((r) => escapeHtml(r.label)).join(' · ')}</strong> 소견에 비슷하게 가깝습니다 — 수치만으로 구분되지 않으므로 아래 확인 검사로 감별하십시오.</div>`;
+  } else {
+    headline = `<div><strong>${escapeHtml(out.top.label)}</strong> 소견에 가장 가깝습니다 (부합도 ${out.top.pct}%).</div>`;
+  }
+  if (out.strong.length && !bacterialClose) {
+    res.classList.add('warn');
+    strongLine = `<div style="margin-top:4px;"><strong style="color:var(--danger);">주의:</strong> ${out.strong.map(escapeHtml).join(' · ')} — 급성 경과라면 이 수치만으로도 세균성을 강력히 시사하는 기준입니다. 아급성 경과(결핵 · 진균)에서도 나타날 수 있으므로 경과와 함께 판단하되, 세균성을 배제하지 못하면 항생제를 시작합니다.</div>`;
+  }
+  const extra = [];
+  if (out.hasRatio) extra.push(`CSF/혈청 glucose 비 ${out.ratio.toFixed(2)}`);
+  if (out.neutrophils !== null) extra.push(`호중구 ${out.neutrophils.toLocaleString()}/µL`);
+
+  res.innerHTML = `
+    ${headline}
+    ${strongLine}
+    ${extra.length ? `<div class="calc-note">${extra.join(' · ')}</div>` : ''}
+    <div class="fit-list">
+      ${out.results
+        .map(
+          (r) => `
+        <div class="fit-row">
+          <span class="fit-label">${escapeHtml(r.label)}</span>
+          <span class="fit-bar"><span style="width:${r.pct}%"></span></span>
+          <span class="fit-pct">${r.pct}%</span>
+        </div>`
+        )
+        .join('')}
+    </div>
+    <div class="table-scroll">
+      <table class="renal-table fit-table" style="min-width:620px;">
+        <thead><tr><th>전형 소견</th><th>WBC (/µL)</th><th>분획</th><th>Protein (mg/dL)</th><th>Glucose (mg/dL)</th><th>확인 검사 · 조치</th></tr></thead>
+        <tbody>
+          ${out.results
+            .map(
+              (r) => `
+            <tr>
+              <td>${escapeHtml(r.label)}</td>
+              <td>${fitMark(r.marks.wbc)} ${escapeHtml(r.wbc)}</td>
+              <td>${fitMark(r.marks.pmn)} ${escapeHtml(r.diff)}</td>
+              <td>${fitMark(r.marks.protein)} ${escapeHtml(r.protein)}</td>
+              <td>${fitMark(r.marks.glucose)} ${escapeHtml(r.glucose)}</td>
+              <td>${escapeHtml(r.next)}</td>
+            </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="calc-note">◎ 전형 범위 · ○ 가능 범위 · ✕ 벗어남 · – 미입력</div>
+    <ul class="calc-notes">
+      <li>전형 소견 범위와의 부합도일 뿐 진단이 아닙니다. 범위가 서로 겹치며, 결핵성과 진균성은 이 수치만으로 구분되지 않습니다.</li>
+      <li>초기 세균성 수막염 · 항생제 선행 투여 · <em>Listeria</em>는 림프구 우세일 수 있고, 초기 바이러스성은 호중구 우세일 수 있습니다.</li>
+      <li>세균성을 배제하지 못하면 결과를 기다리지 말고 항생제를 시작합니다.</li>
+    </ul>`;
+}
+
+// ===== 관절액 결과 판정 =====
+function updateSynovial(prefix) {
+  const res = $(`#${prefix}-result`);
+  if (!res) return;
+  const out = interpretSynovial({
+    wbc: $(`#${prefix}-wbc`).value,
+    pmn: $(`#${prefix}-pmn`).value,
+    crystal: $(`#${prefix}-crystal`).value,
+    joint: $(`#${prefix}-joint`).value
+  });
+  res.classList.remove('warn');
+  if (!out) {
+    res.innerHTML = '관절액 WBC를 입력하면 판정 결과가 표시됩니다.';
+    return;
+  }
+  res.classList.toggle('warn', out.level === 'danger');
+  const color = out.level === 'danger' ? 'var(--danger)' : out.level === 'warn' ? '#a06a00' : 'inherit';
+  res.innerHTML = `
+    <div><strong style="color:${color};">${escapeHtml(out.verdict)}</strong></div>
+    <div>${escapeHtml(out.detail)}</div>
+    <ul class="calc-notes">${out.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>
+    ${
+      out.category === 'native'
+        ? `<div class="table-scroll">
+      <table class="renal-table fit-table">
+        <thead><tr><th>분류</th><th>WBC (/µL)</th><th>PMN</th></tr></thead>
+        <tbody>
+          <tr><td>정상</td><td>&lt;200</td><td>&lt;25%</td></tr>
+          <tr><td>비염증성</td><td>200–2,000</td><td>&lt;25%</td></tr>
+          <tr><td>염증성</td><td>2,000–50,000</td><td>≥50%</td></tr>
+          <tr><td>화농성</td><td>&gt;50,000 (흔히 &gt;100,000)</td><td>≥75% (흔히 ≥90%)</td></tr>
+        </tbody>
+      </table>
+    </div>`
+        : ''
+    }
+    <div class="calc-note">수치는 보조 지표입니다. 화농성 관절염이 임상적으로 의심되면 수치와 무관하게 배농 · 배양 · 경험적 항생제를 진행합니다.</div>`;
 }
 
 function updateSteroid(prefix) {
@@ -1248,7 +1456,7 @@ function renderSettingsView() {
           </div>
         </div>
         <ul class="bullet-list" style="font-size:0.84rem;">
-          <li><strong>원본 자료:</strong> 이화의료원 항생제 사용 포켓북 (EUMC ASP) p.1–30</li>
+          <li><strong>원본 자료:</strong> 이화의료원 항생제 사용 포켓북 (EUMC ASP) p.1–${DISEASES.length} <span style="color:var(--text-muted)">(v1.2.0에서 급성 세균성 전립선염 p.6 추가 — 이후 쪽수 1씩 증가)</span></li>
           <li><strong>부록 A 근거:</strong> ${escapeHtml(APP_INFO.appendixA)}</li>
           <li><strong>부록 B (다제내성균 신규 항균제):</strong> 개정일 ${escapeHtml(APP_INFO.appendixB)}</li>
           <li><strong>앱 버전:</strong> v${escapeHtml(APP_INFO.version)} · 자료 갱신 ${escapeHtml(APP_INFO.updated)} — 오프라인 캐시로 이전 판이 보일 수 있으니, 온라인 상태에서 앱을 한 번 다시 열어 최신 판인지 확인하십시오.</li>
@@ -1391,6 +1599,8 @@ function bindEvents() {
         box.innerHTML = renderInlineCalcBody(calcId);
         box.hidden = false;
         if (calcId === 'steroid') updateSteroid('inline-steroid');
+        if (calcId === 'csf') updateCsf('inline-csf');
+        if (calcId === 'synovial') updateSynovial('inline-syn');
       } else {
         box.hidden = true;
       }
@@ -1522,6 +1732,10 @@ function bindEvents() {
       updateMcIsaac(e.target.dataset.prefix);
     } else if (e.target.classList.contains('steroid-select')) {
       updateSteroid(e.target.dataset.prefix);
+    } else if (e.target.classList.contains('vanco-in')) {
+      updateVanco(e.target.dataset.prefix);
+    } else if (e.target.classList.contains('syn-in')) {
+      updateSynovial(e.target.dataset.prefix);
     }
   });
 
@@ -1532,6 +1746,12 @@ function bindEvents() {
       updateLactate(e.target.dataset.prefix, 'mg');
     } else if (e.target.classList.contains('steroid-dose')) {
       updateSteroid(e.target.dataset.prefix);
+    } else if (e.target.classList.contains('vanco-in')) {
+      updateVanco(e.target.dataset.prefix);
+    } else if (e.target.classList.contains('csf-in')) {
+      updateCsf(e.target.dataset.prefix);
+    } else if (e.target.classList.contains('syn-in')) {
+      updateSynovial(e.target.dataset.prefix);
     } else if (['tool-age', 'tool-wt', 'tool-scr'].includes(e.target.id)) {
       updateToolCrcl();
     } else if (e.target.id === 'tool-weight-kg') {

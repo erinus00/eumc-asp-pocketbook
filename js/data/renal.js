@@ -1,5 +1,5 @@
 // 부록 A · 신기능 저하 시 용량 조절 (근거: 원내 신기능/HD 항균제 Guideline 2026.6)
-// + 본문 30개 질환 수록 경구/항바이러스제 통합 데이터
+// + 본문 31개 질환 수록 경구/항바이러스제 통합 데이터
 window.EUMC_ASP = window.EUMC_ASP || {};
 
 const RENAL_META = {
@@ -24,12 +24,12 @@ const NO_ADJUST_DRUGS = [
   { name: 'Tigecycline', note: '정상 용량 그대로', core: true },
   { name: 'Micafungin', note: '100 mg IV q24h', core: true },
   { name: 'Amphotericin B', note: '정상 용량 그대로', core: true },
-  { name: 'Caspofungin', note: '70→50 mg qd (본문 p.21)', core: false },
-  { name: 'Metronidazole', note: '500 mg q8h (본문 p.10)', core: false },
-  { name: 'Rifampin', note: '정상 용량 그대로 (본문 p.17)', core: false },
-  { name: 'Baloxavir', note: '40/80 mg 단회 (본문 p.28)', core: false },
-  { name: 'Chloroquine / Primaquine', note: '신기능·HD 조절 불필요 (본문 p.29)', core: false },
-  { name: 'Artesunate / Pyramax', note: '신기능·HD 조절 불필요 (본문 p.30)', core: false }
+  { name: 'Caspofungin', note: '70→50 mg qd (본문 p.22)', core: false },
+  { name: 'Metronidazole', note: '500 mg q8h (본문 p.11)', core: false },
+  { name: 'Rifampin', note: '정상 용량 그대로 (본문 p.18)', core: false },
+  { name: 'Baloxavir', note: '40/80 mg 단회 (본문 p.29)', core: false },
+  { name: 'Chloroquine / Primaquine', note: '신기능·HD 조절 불필요 (본문 p.30)', core: false },
+  { name: 'Artesunate / Pyramax', note: '신기능·HD 조절 불필요 (본문 p.31)', core: false }
 ];
 
 const RENAL_GROUPS = [
@@ -326,7 +326,7 @@ const RENAL_GROUPS = [
         normal: '(>20) 0.75–1.5 g q8h',
         mid: '(10–20) 0.75 g q12h',
         low: '(<10) 0.75 g q24h',
-        hd: '본문 p.7 참조'
+        hd: '본문 p.8 참조'
       },
       {
         drug: 'Cephalexin',
@@ -334,7 +334,7 @@ const RENAL_GROUPS = [
         normal: '500 mg qid',
         mid: '(10–50) 500 mg bid',
         low: '(<10) 500 mg q24h',
-        hd: '본문 p.8, 11, 12 참조'
+        hd: '본문 p.9, 12, 13 참조'
       },
       {
         drug: 'Cefadroxil',

@@ -1,4 +1,4 @@
-// 이화의료원 항생제 사용 포켓북 (EUMC ASP) — 전체 30개 질환 데이터
+// 이화의료원 항생제 사용 포켓북 (EUMC ASP) — 전체 31개 질환 데이터
 // 향후 지침 개정 시 이 파일만 수정하면 앱 전체에 즉시 반영됩니다.
 window.EUMC_ASP = window.EUMC_ASP || {};
 
@@ -369,8 +369,86 @@ const DISEASES = [
   },
 
   {
-    id: 'appendicitis',
+    id: 'prostatitis',
     page: 6,
+    categoryId: 'uti',
+    categoryLabel: '요로 감염',
+    title: '급성 세균성 전립선염',
+    titleSub: '(남성 발열성 요로감염)',
+    english: 'Acute Bacterial Prostatitis',
+    orderPath: '',
+    urgent: false,
+    keywords: ['전립선염', '전립선', 'prostatitis', 'ABP', '남성 요로감염', '회음부 통증', '요폐', '전립선 농양', 'prostatic abscess', 'PSA', 'ceftriaxone', 'cefotaxime', 'ciprofloxacin', 'levofloxacin', 'TMP-SMX', 'ertapenem', 'meropenem', 'amikacin', 'ESBL'],
+    drugs: ['Ceftriaxone', 'Cefotaxime', 'Cefepime', 'Pip/tazobactam', 'Ertapenem', 'Meropenem', 'Amikacin', 'Ciprofloxacin (PO)', 'Ciprofloxacin (IV)', 'Levofloxacin', 'TMP-SMX'],
+    sec1: {
+      title: '언제 의심할까 / 진단',
+      items: [
+        '남성의 발열 · 오한 + 배뇨통 · 빈뇨 · 급박뇨 · 배뇨곤란(요폐) + 회음부 · 치골상부 · 직장 통증',
+        '직장수지검사: 따뜻하고 부은 전립선, 심한 압통 — <strong>전립선 마사지는 금기</strong> (통증 · 세균혈증 유발)',
+        '<strong>치료 전 중간뇨 배양 + 혈액배양</strong>',
+        '급성기에는 PSA가 상승하므로 전립선암 선별 목적의 해석은 피한다',
+        '48–72h 치료에도 호전 없으면 → 경직장 초음파/CT로 전립선 농양 확인'
+      ]
+    },
+    sec2: {
+      title: '주요 원인균',
+      items: [
+        '<em>E. coli</em> (가장 흔함) · <em>Klebsiella</em> · <em>Proteus</em>',
+        '의료관련 · 요로 조작 후(도뇨관, 전립선 생검): <em>Pseudomonas</em> · <em>Enterococcus</em> · ESBL 생성균',
+        '위험인자: 도뇨관 삽입 등 요로 조작 · 전립선비대증'
+      ]
+    },
+    sec3: {
+      title: '1차 경험적 항생제 추천 (정상신기능 기준)',
+      rows: [
+        { label: '입원 (기본)', regimen: 'Ceftriaxone 2 g qd / Cefotaxime 1–2 g q8h' },
+        { label: '패혈증 · 의료관련 · 요로 조작 후', regimen: 'Pip/tazobactam 4.5 g q8h / Cefepime 2 g q8h / Ertapenem 1 g qd / Meropenem 1 g q8h\n± Amikacin 15 mg/kg qd' },
+        { label: '경구 전환 (감수성 확인 후)', regimen: 'Ciprofloxacin 500 mg bid / Levofloxacin 500–750 mg qd / TMP-SMX 160/800 bid' }
+      ]
+    },
+    sec4: {
+      title: '2차 약제 · 특수상황',
+      items: [
+        'ESBL 위험(최근 ESBL 검출 · 3개월 내 항생제 · 전립선 생검 후 발생) → carbapenem 고려',
+        '급성 요폐: 치골상부 도뇨관 유지(비뇨의학과 협진) — 요폐가 없는데 요도 도뇨관을 넣는 것은 피한다',
+        '배뇨 증상 · 잔뇨: α-차단제 병용 / 통증 · 염증: NSAID',
+        '전립선 농양: 항생제에 반응 없으면 배액(경직장 초음파 유도 흡인 · 경요도 절제 등)'
+      ]
+    },
+    sec5: {
+      title: '사용 기간',
+      items: [
+        '주사 항생제로 호전되면 경구로 전환하여 <strong>총 2–4주</strong>',
+        '농양 · 균혈증 · 반응 지연 시 연장',
+        '만성 세균성 전립선염은 별도 — fluoroquinolone 4–6주'
+      ]
+    },
+    sec6: {
+      type: 'standard',
+      rows: [
+        { drug: 'Ciprofloxacin (IV)', normal: '(>30) 400 mg q8–12h', mid: '(10–30) 200–400 mg q12–24h', low: '200–400 mg q12–24h' },
+        { drug: 'Ciprofloxacin (PO)', normal: '500–750 mg q12h', mid: '(30–50) 250–750 mg q12h\n(10–30) 500–750 mg q24h', low: '500–750 mg q24h' },
+        { drug: 'Levofloxacin (주사/경구)', normal: '750 mg q24h', mid: '(20–50) 750 mg q48h', low: '(<20) 750 mg loading → 500 mg q48h' },
+        { drug: 'TMP-SMX (TMP 기준)', normal: '5–20 mg/kg/일', mid: '(10–29) 5–10 mg/kg/일 (q12h 분할)', low: '(<10) not recommended' },
+        { drug: 'Cefepime', normal: '(>60) 2 g q8h', mid: '(30–60) 2 g q12h\n(11–29) 1 g q12h', low: '(<11) 1 g q24h' },
+        { drug: 'Pip/tazobactam', normal: '(>40) 4.5 g q8h\n(표준 3.375 g q6h)', mid: '(20–40) 4.5 g q8h\n(표준 2.25 g q6h)', low: '(<20) 4.5 g q12h\n(표준 2.25 g q8h)' },
+        { drug: 'Ertapenem', normal: '(>30) 1 g q24h', mid: '(10–30) 500 mg q24h', low: '500 mg q24h' },
+        { drug: 'Meropenem', normal: '1 g q8h', mid: '(25–50) 1 g q12h\n(10–25) 500 mg q12h', low: '500 mg q24h' },
+        { drug: 'Cefotaxime', normal: '1–2 g q8h', mid: '1–2 g q12h', low: '1–2 g q24h' },
+        { drug: 'Amikacin', normal: '(>60) 15 mg/kg q24h', mid: '(40–60) 15 mg/kg q36h\n(20–40) 15 mg/kg q48h', low: '(<20) 15 mg/kg loading 후 TDM' }
+      ],
+      noAdjust: 'Ceftriaxone'
+    },
+    tips: [
+      '남성의 발열성 요로감염은 전립선 침범을 염두에 두고 치료 기간을 정한다.',
+      '국내 E. coli의 fluoroquinolone 내성 때문에 경험적 단독 사용은 피하고, 감수성 확인 후 경구 전환에 사용한다.',
+      '경구 β-lactam · nitrofurantoin · fosfomycin은 전립선 조직 이행이 낮아 급성 전립선염 치료에 적합하지 않다.'
+    ]
+  },
+
+  {
+    id: 'appendicitis',
+    page: 7,
     categoryId: 'iai',
     categoryLabel: '복강내 감염 ①',
     title: '급성 충수염',
@@ -440,7 +518,7 @@ const DISEASES = [
 
   {
     id: 'cholecystitis-cholangitis',
-    page: 7,
+    page: 8,
     categoryId: 'iai',
     categoryLabel: '복강내 감염 ②',
     title: '급성 담낭염 · 담관염',
@@ -508,7 +586,7 @@ const DISEASES = [
 
   {
     id: 'diverticulitis',
-    page: 8,
+    page: 9,
     categoryId: 'iai',
     categoryLabel: '복강내 감염 ③',
     title: '급성 게실염',
@@ -577,7 +655,7 @@ const DISEASES = [
 
   {
     id: 'gi-perforation',
-    page: 9,
+    page: 10,
     categoryId: 'iai',
     categoryLabel: '복강내 감염 ④',
     title: '위·십이지장·소장 천공',
@@ -644,7 +722,7 @@ const DISEASES = [
 
   {
     id: 'liver-abscess',
-    page: 10,
+    page: 11,
     categoryId: 'iai',
     categoryLabel: '복강내 감염 ⑤',
     title: '화농성 간농양',
@@ -706,7 +784,7 @@ const DISEASES = [
 
   {
     id: 'cellulitis',
-    page: 11,
+    page: 12,
     categoryId: 'ssti',
     categoryLabel: '피부·연조직 감염',
     title: '봉와직염 · 단독',
@@ -773,7 +851,7 @@ const DISEASES = [
 
   {
     id: 'dfi',
-    page: 12,
+    page: 13,
     categoryId: 'ssti',
     categoryLabel: '피부·연조직 감염',
     title: '당뇨발 감염',
@@ -843,7 +921,7 @@ const DISEASES = [
 
   {
     id: 'nsti',
-    page: 13,
+    page: 14,
     categoryId: 'ssti',
     categoryLabel: '피부·연조직 감염',
     title: '괴사성 연조직 감염',
@@ -909,7 +987,7 @@ const DISEASES = [
 
   {
     id: 'meningitis',
-    page: 14,
+    page: 15,
     categoryId: 'cns',
     categoryLabel: '중추신경계 감염',
     title: '급성 세균성 수막염',
@@ -926,8 +1004,10 @@ const DISEASES = [
         '발열 · 경부강직 · 의식변화 중 ≥2가지',
         '혈액배양 후 즉시 요추천자 시행 — <strong>항생제는 응급실 도착 60분 이내 투여</strong>',
         '(CSF 검사 전 CT 선행해야 하는 경우: 면역저하 · 경련 · 유두부종 · 의식저하 · 국소신경학 징후)',
-        '<strong>CSF 검사 (세균성):</strong> CSF glucose&lt;34 · glucose ratio (CSF-serum)&lt;0.23 · protein&gt;220 · WBC&gt;2,000'
-      ]
+        '<strong>CSF 전형 소견 (세균성):</strong> WBC 1,000–5,000/µL (호중구 ≥80%) · protein 100–500 mg/dL · glucose &lt;40 mg/dL · CSF/혈청 glucose 비 &lt;0.4',
+        '다음 중 하나라도 해당하면 세균성 가능성 ≥99%: glucose &lt;34 mg/dL · CSF/혈청 glucose 비 &lt;0.23 · protein &gt;220 mg/dL · WBC &gt;2,000/µL · 호중구 &gt;1,180/µL'
+      ],
+      calculatorId: 'csf'
     },
     sec2: {
       title: '주요 원인균',
@@ -982,7 +1062,7 @@ const DISEASES = [
 
   {
     id: 'brain-abscess',
-    page: 15,
+    page: 16,
     categoryId: 'cns',
     categoryLabel: '중추신경계 감염',
     title: '뇌농양',
@@ -1051,7 +1131,7 @@ const DISEASES = [
 
   {
     id: 'cdi',
-    page: 16,
+    page: 17,
     categoryId: 'gi',
     categoryLabel: '위장관 감염',
     title: 'C. difficile 감염',
@@ -1112,7 +1192,7 @@ const DISEASES = [
 
   {
     id: 'endocarditis',
-    page: 17,
+    page: 18,
     categoryId: 'cv',
     categoryLabel: '심혈관계 감염',
     title: '감염성 심내막염',
@@ -1184,7 +1264,7 @@ const DISEASES = [
 
   {
     id: 'febrile-neutropenia',
-    page: 18,
+    page: 19,
     categoryId: 'immuno',
     categoryLabel: '면역저하자 감염',
     title: '호중구감소 발열',
@@ -1252,7 +1332,7 @@ const DISEASES = [
 
   {
     id: 'vertebral-osteomyelitis',
-    page: 19,
+    page: 20,
     categoryId: 'bone',
     categoryLabel: '골·관절 감염',
     title: '감염 척추염',
@@ -1317,7 +1397,7 @@ const DISEASES = [
 
   {
     id: 'osteomyelitis-septic-arthritis',
-    page: 20,
+    page: 21,
     categoryId: 'bone',
     categoryLabel: '골·관절 감염',
     title: '골수염 · 화농성 관절염',
@@ -1332,7 +1412,8 @@ const DISEASES = [
       items: [
         '화농성 관절염: 급성 단관절통(mono-articular) · 운동제한 → 관절천자 필수 (관절액 WBC&gt;50,000 시사).',
         '골수염: MRI + 뼈 조직배양이 기준 — sinus swab 결과는 신뢰 불가.'
-      ]
+      ],
+      calculatorId: 'synovial'
     },
     sec2: {
       title: '주요 원인균',
@@ -1383,7 +1464,7 @@ const DISEASES = [
 
   {
     id: 'candidemia',
-    page: 21,
+    page: 22,
     categoryId: 'fungal',
     categoryLabel: '진균 감염',
     title: '칸디다 혈증',
@@ -1444,7 +1525,7 @@ const DISEASES = [
 
   {
     id: 'aspergillosis',
-    page: 22,
+    page: 23,
     categoryId: 'fungal',
     categoryLabel: '진균 감염',
     title: '침습성 아스페르길루스증',
@@ -1500,7 +1581,7 @@ const DISEASES = [
 
   {
     id: 'pjp',
-    page: 23,
+    page: 24,
     categoryId: 'immuno',
     categoryLabel: '면역저하자 감염',
     title: '주폐포자충 폐렴',
@@ -1562,7 +1643,7 @@ const DISEASES = [
 
   {
     id: 'crbsi',
-    page: 24,
+    page: 25,
     categoryId: 'bsi-sepsis',
     categoryLabel: '혈류 감염',
     title: '카테터 관련 혈류감염',
@@ -1629,7 +1710,7 @@ const DISEASES = [
 
   {
     id: 'sepsis',
-    page: 25,
+    page: 26,
     categoryId: 'bsi-sepsis',
     categoryLabel: '중증 감염',
     title: '패혈증 · 패혈성 쇼크',
@@ -1699,7 +1780,7 @@ const DISEASES = [
 
   {
     id: 'herpes-zoster',
-    page: 26,
+    page: 27,
     categoryId: 'viral',
     categoryLabel: '바이러스 감염',
     title: '대상포진',
@@ -1765,7 +1846,7 @@ const DISEASES = [
 
   {
     id: 'varicella-hsv',
-    page: 27,
+    page: 28,
     categoryId: 'viral',
     categoryLabel: '바이러스 감염',
     title: '수두 · 단순포진',
@@ -1829,7 +1910,7 @@ const DISEASES = [
 
   {
     id: 'influenza',
-    page: 28,
+    page: 29,
     categoryId: 'viral',
     categoryLabel: '바이러스 감염',
     title: '인플루엔자',
@@ -1893,7 +1974,7 @@ const DISEASES = [
 
   {
     id: 'malaria-domestic',
-    page: 29,
+    page: 30,
     categoryId: 'febrile',
     categoryLabel: '기타 전신 발열질환',
     title: '말라리아 ①',
@@ -1969,7 +2050,7 @@ const DISEASES = [
 
   {
     id: 'malaria-imported',
-    page: 30,
+    page: 31,
     categoryId: 'febrile',
     categoryLabel: '기타 전신 발열질환',
     title: '말라리아 ②',

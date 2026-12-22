@@ -1,7 +1,7 @@
 // 이화의료원 항생제 사용 포켓북 (EUMC ASP) — Offline-First Service Worker
 // 자료 수정 시 CACHE_NAME 버전을 올려주면 모든 기기에 자동으로 새 버전이 반영됩니다.
 
-const CACHE_NAME = 'eumc-asp-pocketbook-v1.1.0';
+const CACHE_NAME = 'eumc-asp-pocketbook-v1.2.0';
 
 const CORE_ASSETS = [
   './',
