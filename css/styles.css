@@ -1957,3 +1957,77 @@ body.mobile-detail-open .detail-pane {
     font-size: 0.76rem;
   }
 }
+
+
+/* ===== v1.2.0 — Vancomycin 계산기 · CSF/관절액 판정기 ===== */
+.calc-note {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.calc-notes {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.calc-notes li + li {
+  margin-top: 2px;
+}
+
+.fit-list {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+}
+
+.fit-row {
+  display: grid;
+  grid-template-columns: 118px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.fit-label {
+  font-weight: 700;
+}
+
+.fit-bar {
+  height: 9px;
+  border-radius: 99px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.fit-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--ewha-green);
+}
+
+.fit-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.fit-table {
+  font-size: 0.76rem;
+}
+
+.fit-table td {
+  vertical-align: top;
+}
+
+.fit-na {
+  color: var(--text-muted);
+}
+
+.calc-card select:disabled,
+.calc-card input:disabled {
+  opacity: 0.5;
+}
