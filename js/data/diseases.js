@@ -20,7 +20,7 @@ const CATEGORIES = [
 ];
 
 // 이대서울병원 항생제 처방 화면 (2026-12-22). 한 경로의 마지막 선택지는 같은 단계에 둡니다.
-// 선택지가 없으면 확인된 진단까지만 복사합니다. 전용 경로 미확인 시 orderRoutes는 빈 배열입니다.
+// 하위 선택지가 없으면 진단까지만 표시합니다. 전용 처방루트가 없으면 orderRoutes는 빈 배열입니다.
 function emrRoute(tab, site, diagnosis, choices) {
   const base = [tab, site, diagnosis].join(' ▸ ');
   return { base, choices: choices.map(label => ({ label, path: base + ' ▸ ' + label })) };
@@ -938,7 +938,7 @@ const DISEASES = [
     orderRoutes: [
       empirical('Skin & Soft tissue', 'Diabetic foot infection')
     ],
-    orderNote: '임상 상황은 mild/moderate와 severe ulcer로 시작하는 두 항목입니다. 복사 범위는 진단명까지입니다.',
+    orderNote: '임상 상황은 mild/moderate와 severe ulcer로 시작하는 두 항목입니다.',
     urgent: false,
     keywords: ['당뇨발', '당뇨족', 'DFI', 'diabetic foot', '골수염', 'probe-to-bone', 'ABI', 'amp/sulbactam', 'pip/tazo', 'vancomycin', 'cefepime', 'meropenem'],
     drugs: ['Cephalexin', 'Amox/clav (PO)', 'Amp/sulbactam', 'Ceftriaxone', 'Metronidazole', 'Pip/tazobactam', 'Vancomycin', 'Cefepime', 'Meropenem', 'Levofloxacin'],
@@ -1012,7 +1012,7 @@ const DISEASES = [
       empirical('Skin & Soft tissue', 'Necrotizing Fasciitis'),
       empirical('Skin & Soft tissue', 'Gas gangrene', 'gas gangrene')
     ],
-    orderNote: 'Necrotizing Fasciitis는 type I과 type II로 나뉩니다. 이 경로는 진단명까지 복사됩니다.',
+    orderNote: 'Necrotizing Fasciitis는 type I과 type II로 나뉩니다.',
     urgent: true,
     urgentTag: '응급 수술',
     keywords: ['괴사성', '근막염', 'NSTI', 'necrotizing fasciitis', 'gas gangrene', 'LRINEC', 'vibrio', '비브리오', 'aeromonas', 'clindamycin', 'pip/tazo', 'vancomycin', 'meropenem', 'debridement'],
@@ -1384,8 +1384,7 @@ const DISEASES = [
     orderRoutes: [
       empirical('Systemic febrile illness', 'Neutropenic fever')
     ],
-    orderWarning: 'MASCC 21점 이상은 합병증 저위험입니다. EMR의 입원(≥21점)과 외래(<21점) 표기는 본문 기준과 반대입니다. 점수만으로 입원 여부를 결정하지 마세요.',
-    orderNote: '입원은 bacteria와 fungus로 나뉩니다. 복사 범위는 Neutropenic fever까지입니다.',
+    orderNote: '입원은 bacteria와 fungus로 나뉩니다.',
     urgent: true,
     urgentTag: '1시간 이내 투여',
     keywords: ['호중구감소', '호중구감소성 발열', 'FN', 'neutropenic fever', 'ANC', 'MASCC', 'pip/tazo', 'cefepime', 'meropenem', 'ciprofloxacin', 'amox/clav', 'vancomycin', '항진균제'],
@@ -1793,7 +1792,7 @@ const DISEASES = [
     titleSub: '',
     english: 'Catheter-Related BSI (CRBSI)',
     orderRoutes: [],
-    orderNote: '카테터 관련 혈류감염 전용 경로는 확인되지 않았습니다. Systemic febrile illness의 Bacteremia는 균 형태별로 나뉩니다.',
+    orderNote: 'Systemic febrile illness의 Bacteremia는 균 형태별로 나뉩니다.',
     urgent: false,
     keywords: ['CRBSI', '카테터', '중심정맥관', '혈류감염', '균혈증', 'DTP', 'vancomycin', 'cefepime', 'pip/tazo', 'cefazolin', 'nafcillin', 'ampicillin'],
     drugs: ['Vancomycin', 'Cefepime', 'Pip/tazobactam', 'Cefazolin', 'Nafcillin', 'Ampicillin'],
@@ -1861,7 +1860,7 @@ const DISEASES = [
     titleSub: '',
     english: 'Sepsis & Septic Shock — 초기 1시간',
     orderRoutes: [],
-    orderNote: '감염원이 추정되면 Empirical antibiotics에서 해당 부위를 확인합니다. 감염원 불명 패혈증 및 패혈성 쇼크의 전용 경로는 확인되지 않았습니다.',
+    orderNote: '감염원이 추정되면 Empirical antibiotics에서 해당 부위를 확인합니다.',
     urgent: true,
     urgentTag: '초기 1시간',
     keywords: ['패혈증', '패혈성 쇼크', 'sepsis', 'septic shock', 'SOFA', 'NEWS', 'MEWS', 'SIRS', 'lactate', '젖산', 'norepinephrine', 'MAP', 'vancomycin', 'pip/tazo', 'cefepime', 'SSC 2026', '연장주입'],
@@ -1932,7 +1931,7 @@ const DISEASES = [
     titleSub: '',
     english: 'Herpes Zoster',
     orderRoutes: [],
-    orderNote: '대상포진 전용 경로는 확인되지 않았습니다. 뇌척수액과 뇌염 메뉴의 VZV는 중추신경계 감염 항목입니다.',
+    orderNote: '뇌척수액과 뇌염 메뉴의 VZV는 중추신경계 감염 항목입니다.',
     orderReminder: '직접 오더 (acyclovir · valacyclovir)',
     urgent: false,
     keywords: ['대상포진', 'herpes zoster', 'shingles', 'VZV', 'Hutchinson', 'Ramsay Hunt', 'PHN', 'valacyclovir', 'acyclovir', 'famciclovir', '싱그릭스', '신경독성'],
@@ -2000,7 +1999,7 @@ const DISEASES = [
     titleSub: '',
     english: 'Varicella (VZV) & Herpes Simplex (HSV)',
     orderRoutes: [],
-    orderNote: '수두 및 단순포진 전용 경로는 확인되지 않았습니다. 뇌척수액과 뇌염 메뉴의 HSV, VZV는 중추신경계 감염 항목입니다.',
+    orderNote: '뇌척수액과 뇌염 메뉴의 HSV, VZV는 중추신경계 감염 항목입니다.',
     orderReminder: '직접 오더',
     urgent: false,
     keywords: ['수두', '단순포진', 'VZV', 'HSV', 'varicella', 'herpes simplex', '뇌염', '성기 포진', 'acyclovir', 'valacyclovir', 'VZIG', '제2급'],
@@ -2289,7 +2288,7 @@ const DISEASES = [
   }
 ];
 
-// 검색 및 이전 버전과의 호환용 텍스트. 주의 사항과 미확인 메뉴는 복사할 경로에 넣지 않습니다.
+// 질환 검색과 이전 버전 호환을 위해 각 하위 항목의 전체 경로를 한 줄씩 저장합니다.
 for (const disease of DISEASES) {
   disease.orderPath = disease.orderRoutes.flatMap(({ base, choices }) =>
     choices.length ? choices.map(item => item.path) : [base]

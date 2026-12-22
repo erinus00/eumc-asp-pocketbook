@@ -3,12 +3,13 @@
 
   // 앱 버전 · 자료 기준일 (지침 개정 시 sw.js의 CACHE_NAME과 함께 올려 주세요)
   const APP_INFO = {
-    version: '1.2.1',
-    updated: '2026-12-22',
+    version: '1.2.2',
+    updated: '2026-12-23',
     appendixA: '원내 신기능/HD 항균제 Guideline 2026.6',
     appendixB: '2026-09-15 (초안)'
   };
   const standaloneFile = !document.querySelector('link[rel="manifest"]');
+  const NO_ORDER_ROUTE = '전용 처방루트 없음.';
   const {
     calcCockcroftGault,
     calcWeightBasedDoses,
@@ -153,7 +154,7 @@ function matchesDisease(d, q) {
     d.titleSub,
     d.english,
     d.categoryLabel,
-    d.orderPath,
+    d.orderRoutes?.length === 0 ? NO_ORDER_ROUTE : d.orderPath,
     d.orderNote,
     d.orderReminder,
     ...(d.keywords || []),
@@ -514,29 +515,24 @@ function renderInlineCalcBody(calcId) {
   return '';
 }
 
-// 한 버튼은 항상 한 경로만 복사합니다. 화면 안내와 임상 주의 문구는 경로에 포함하지 않습니다.
+// EMR에서 선택할 메뉴를 순서대로 표시합니다.
 function renderOrderRoutes(d) {
-  if (!d.orderRoutes) {
+  if (!Array.isArray(d.orderRoutes)) {
     return '<p class="order-warning">EMR 경로 자료의 버전이 다릅니다. 온라인에서 앱을 다시 열어 주세요.</p>';
   }
   const routes = d.orderRoutes;
-  const button = (path) => `<button type="button" class="copy-btn" data-copy="${escapeHtml(path)}"
-    aria-label="${escapeHtml(path)} 경로 복사">복사</button>`;
   const routeCount = routes.reduce((total, r) => total + Math.max(1, r.choices.length), 0);
   const groups = routes.map(({ base, choices }) => {
     const heading = escapeHtml(base);
     if (choices.length <= 1) {
       const item = choices[0];
-      return `<div class="order-route order-line">
-        <div>${heading}${item ? ` ▸ <strong>${escapeHtml(item.label)}</strong>` : ''}</div>
-        ${button(item ? item.path : base)}
-      </div>`;
+      return `<div class="order-route order-line">${heading}${item ? ` ▸ <strong>${escapeHtml(item.label)}</strong>` : ''}</div>`;
     }
-    const children = choices.map(({ label, path }) =>
-      `<li class="order-line"><strong>${escapeHtml(label)}</strong>${button(path)}</li>`
+    const children = choices.map(({ label }) =>
+      `<li class="order-line"><strong>${escapeHtml(label)}</strong></li>`
     ).join('');
     const list = `<ul class="order-choices">${children}</ul>`;
-    // 긴 목록은 진단 단위로 펼칩니다. 임상 주의 문구는 항상 보입니다.
+    // 긴 목록은 진단 단위로 펼칩니다.
     if (routeCount > 3) {
       return `<details class="order-route"><summary>${heading} <span>하위 경로 ${choices.length}개</span></summary>${list}</details>`;
     }
@@ -545,41 +541,12 @@ function renderOrderRoutes(d) {
   return `<section class="order-path-box" aria-label="EMR 항생제 처방 경로">
     <div class="order-path-title">
       <span class="order-path-badge">EMR 항생제 처방</span>
-      ${routes.length ? '' : '<strong>전용 경로 미확인</strong>'}
+      ${routes.length ? '' : `<strong>${NO_ORDER_ROUTE}</strong>`}
     </div>
-    ${d.orderWarning ? `<p class="order-warning">${escapeHtml(d.orderWarning)}</p>` : ''}
     ${groups}
     ${d.orderNote ? `<p class="order-note">${escapeHtml(d.orderNote)}</p>` : ''}
     ${d.orderReminder ? `<p class="order-reminder">${escapeHtml(d.orderReminder)}</p>` : ''}
   </section>`;
-}
-
-async function copyOrderRoute(button) {
-  const path = button.dataset.copy;
-  const box = button.closest('.order-path-box');
-  box.querySelector('.order-manual')?.remove();
-  try {
-    await navigator.clipboard.writeText(path);
-    button.textContent = '복사됨';
-    button.classList.add('copied');
-    showToast('EMR 처방 경로를 복사했습니다.');
-    setTimeout(() => {
-      button.textContent = '복사';
-      button.classList.remove('copied');
-    }, 1400);
-  } catch {
-    // 클립보드가 차단된 원내 브라우저에서도 전체 경로를 직접 선택할 수 있습니다.
-    const field = document.createElement('textarea');
-    field.className = 'order-manual';
-    field.readOnly = true;
-    field.rows = 3;
-    field.setAttribute('aria-label', '직접 복사할 전체 처방 경로');
-    field.value = path;
-    box.append(field);
-    field.focus();
-    field.select();
-    showToast('자동 복사가 차단되었습니다. 선택된 경로를 직접 복사하세요.');
-  }
 }
 
 function renderDiseaseDetail() {
@@ -1615,12 +1582,6 @@ function bindEvents() {
     if (renalGrpBtn) {
       state.renalGroup = renalGrpBtn.dataset.renalGroup;
       renderRenalView();
-      return;
-    }
-
-    const copyBtn = e.target.closest('[data-copy]');
-    if (copyBtn) {
-      copyOrderRoute(copyBtn);
       return;
     }
 
