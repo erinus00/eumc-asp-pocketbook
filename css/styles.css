@@ -725,16 +725,72 @@ body.mobile-detail-open .detail-pane {
   border-radius: 10px;
   padding: 10px 12px;
   margin-bottom: 16px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+
+.order-path-title, .order-line {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
 }
 
-.order-path-text {
-  min-width: 0;
-  font-size: 0.82rem;
-  line-height: 1.45;
+.order-path-title {
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+}
+
+.order-route { margin-top: 6px; }
+.order-route + .order-route {
+  border-top: 1px solid var(--border);
+  padding-top: 7px;
+}
+.order-route summary {
+  cursor: pointer;
+  padding: 5px 0;
+}
+.order-route summary::marker { color: var(--ewha-green); }
+.order-route summary span {
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--ewha-green);
+  margin-left: 4px;
+  font-size: 0.78rem;
+}
+.order-choices {
+  list-style: none;
+  padding: 0 0 0 12px;
+  margin: 5px 0 0 2px;
+  border-left: 2px solid var(--ewha-mint-border);
+}
+.order-line { justify-content: space-between; }
+.order-line + .order-line { margin-top: 5px; }
+.order-line strong { color: var(--text); font-weight: 650; }
+.order-note, .order-reminder, .order-warning {
+  margin: 7px 0 0;
+  font-size: 0.81rem;
+  word-break: keep-all;
+}
+.order-warning {
+  padding: 8px 10px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: 7px;
+  color: var(--danger);
+  font-weight: 700;
+}
+.order-reminder { color: var(--text); font-weight: 600; }
+.order-manual {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
 }
 
 .order-path-badge {
@@ -759,7 +815,12 @@ body.mobile-detail-open .detail-pane {
   font-size: 0.75rem;
   font-weight: 700;
   flex-shrink: 0;
-  min-height: 32px;
+  min-height: 36px;
+  min-width: 60px;
+}
+
+@media (pointer: coarse) {
+  .copy-btn { min-height: 44px; }
 }
 
 .copy-btn.copied {
@@ -1772,6 +1833,9 @@ body.mobile-detail-open .detail-pane {
 }
 
 @media print {
+  .order-route::details-content { display: block; content-visibility: visible; }
+  .order-route summary span, .order-manual { display: none; }
+  .order-line, .order-warning { break-inside: avoid; }
   .app-header, .bottom-tabs, .list-pane, .detail-toolbar, .copy-btn, .inline-calc-toggle {
     display: none !important;
   }

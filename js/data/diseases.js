@@ -19,6 +19,15 @@ const CATEGORIES = [
   { id: 'febrile', label: '기타 전신 발열질환', short: '말라리아' }
 ];
 
+// 이대서울병원 항생제 처방 화면 (2026-12-22). 한 경로의 마지막 선택지는 같은 단계에 둡니다.
+// 선택지가 없으면 확인된 진단까지만 복사합니다. 전용 경로 미확인 시 orderRoutes는 빈 배열입니다.
+function emrRoute(tab, site, diagnosis, choices) {
+  const base = [tab, site, diagnosis].join(' ▸ ');
+  return { base, choices: choices.map(label => ({ label, path: base + ' ▸ ' + label })) };
+}
+const empirical = (site, diagnosis, ...settings) => emrRoute('Empirical antibiotics', site, diagnosis, settings);
+const byPathogen = (specimen, group, ...pathogens) => emrRoute('Pathogen-specific', specimen, group, pathogens);
+
 const DISEASES = [
   {
     id: 'cap',
@@ -28,7 +37,12 @@ const DISEASES = [
     title: '지역사회획득 폐렴',
     titleSub: '',
     english: 'Community-Acquired Pneumonia (CAP)',
-    orderPath: 'Empirical ▸ Respiratory tract ▸ Pneumonia ▸ community-acquired',
+    orderRoutes: [
+      empirical('Respiratory tract', 'Pneumonia',
+        'community-acquired, non-hospitalized',
+        'community-acquired, hospitalized'
+      )
+    ],
     urgent: false,
     keywords: ['CAP', '폐렴', '지역사회', 'CURB-65', 'amoxicillin', 'doxycycline', 'ceftriaxone', 'azithromycin', 'levofloxacin', 'cefepime', 'pip/tazo', '녹농균', '폐렴구균', '결핵'],
     drugs: ['Amoxicillin', 'Doxycycline', 'Amox/clav (PO)', 'Azithromycin', 'Ceftriaxone', 'Levofloxacin', 'Cefepime', 'Pip/tazobactam'],
@@ -98,7 +112,12 @@ const DISEASES = [
     title: '병원획득 · 인공호흡기 폐렴',
     titleSub: '',
     english: 'HAP / VAP',
-    orderPath: 'Empirical ▸ Respiratory tract ▸ Pneumonia ▸ nosocomial',
+    orderRoutes: [
+      empirical('Respiratory tract', 'Pneumonia',
+        'hospital-acquired',
+        'ventilator-associated'
+      )
+    ],
     urgent: false,
     keywords: ['HAP', 'VAP', '병원획득', '인공호흡기', '폐렴', 'nosocomial', 'MRSA', 'MDR', 'pip/tazo', 'cefepime', 'vancomycin', 'linezolid', 'meropenem', 'colistin', '흡인'],
     drugs: ['Pip/tazobactam', 'Cefepime', 'Vancomycin', 'Linezolid', 'Levofloxacin', 'Meropenem', 'Cefazolin', 'Nafcillin', 'Colistin'],
@@ -168,7 +187,19 @@ const DISEASES = [
     title: '급성 상기도감염',
     titleSub: '',
     english: 'Acute URI · 인두편도염 / 부비동염 / 기관지염',
-    orderPath: 'Empirical ▸ Pharynx ▸ Pharyngotonsillitis / Paranasal sinus ▸ Sinusitis, acute / Resp ▸ URI·Bronchitis',
+    orderRoutes: [
+      empirical('Pharynx', 'Pharyngotonsillitis',
+        'acute, exudative',
+        'gonococcal',
+        'peritonsillar abscess, lemierre\'s syndrome',
+        'viral, ulcerative pharyngitis'
+      ),
+      empirical('Paranasal sinus', 'Sinusitis, acute',
+        'community-acquired',
+        'nosocomial (usually naso-gastric or -tracheal intubation)'
+      )
+    ],
+    orderNote: '급성 상기도감염의 공통 메뉴는 확인되지 않았습니다. Bronchitis에는 COPD 급성 악화만 표시됩니다.',
     urgent: false,
     keywords: ['URI', '상기도', '인두편도염', '인두염', '편도염', '부비동염', '기관지염', '감기', 'McIsaac', 'Centor', 'RADT', 'amoxicillin', 'cefadroxil', 'cefpodoxime', '후두개염', '편도주위농양'],
     drugs: ['Amoxicillin', 'Amox/clav (PO)', 'Cefadroxil', 'Cephalexin', 'Levofloxacin', 'Cefpodoxime', 'Amp/sulbactam', 'Ceftriaxone'],
@@ -238,7 +269,9 @@ const DISEASES = [
     title: '단순 방광염',
     titleSub: '(하부요로감염)',
     english: 'Acute Cystitis',
-    orderPath: 'Empirical ▸ Genitourinary tract ▸ Cystitis ▸ female',
+    orderRoutes: [
+      empirical('Genitourinary tract', 'Cystitis', 'cystitis')
+    ],
     urgent: false,
     keywords: ['UTI', '요로감염', '방광염', '하부요로감염', 'cystitis', 'nitrofurantoin', 'fosfomycin', 'TMP-SMX', 'ciprofloxacin', 'cefpodoxime', '무증상 세균뇨', '배뇨통'],
     drugs: ['Nitrofurantoin', 'Fosfomycin', 'TMP-SMX', 'Ciprofloxacin (PO)', 'Ciprofloxacin (IV)', 'Cefpodoxime'],
@@ -304,7 +337,13 @@ const DISEASES = [
     title: '급성 신우신염',
     titleSub: '(전신 요로감염)',
     english: 'Acute Pyelonephritis (systemic UTI)',
-    orderPath: 'Empirical ▸ Genitourinary tract ▸ Pyelonephritis ▸ acute uncomplicated',
+    orderRoutes: [
+      empirical('Genitourinary tract', 'Pyelonephritis',
+        'acute uncomplicated',
+        'complicated, urosepsis',
+        'neobladder, ileal conduit, PCN/DJ stent in situ'
+      )
+    ],
     urgent: false,
     keywords: ['APN', '신우신염', '상부요로감염', 'UTI', 'CVAT', 'pyelonephritis', 'ceftriaxone', 'cefotaxime', 'ciprofloxacin', 'levofloxacin', 'ertapenem', 'meropenem', 'amikacin', 'ESBL'],
     drugs: ['Ciprofloxacin (PO)', 'Ciprofloxacin (IV)', 'Levofloxacin', 'TMP-SMX', 'Ceftriaxone', 'Cefotaxime', 'Cefepime', 'Pip/tazobactam', 'Ertapenem', 'Meropenem', 'Amikacin', 'Cefpodoxime'],
@@ -376,7 +415,13 @@ const DISEASES = [
     title: '급성 세균성 전립선염',
     titleSub: '(남성 발열성 요로감염)',
     english: 'Acute Bacterial Prostatitis',
-    orderPath: '',
+    orderRoutes: [
+      empirical('Genitourinary tract', 'Prostatitis',
+        '< 35yr, STD risk +',
+        '> 35yr, STD risk -'
+      )
+    ],
+    orderNote: '전산은 35세 미만과 초과만 구분합니다. 만 35세에 해당하는 항목은 표시되지 않습니다.',
     urgent: false,
     keywords: ['전립선염', '전립선', 'prostatitis', 'ABP', '남성 요로감염', '회음부 통증', '요폐', '전립선 농양', 'prostatic abscess', 'PSA', 'ceftriaxone', 'cefotaxime', 'ciprofloxacin', 'levofloxacin', 'TMP-SMX', 'ertapenem', 'meropenem', 'amikacin', 'ESBL'],
     drugs: ['Ceftriaxone', 'Cefotaxime', 'Cefepime', 'Pip/tazobactam', 'Ertapenem', 'Meropenem', 'Amikacin', 'Ciprofloxacin (PO)', 'Ciprofloxacin (IV)', 'Levofloxacin', 'TMP-SMX'],
@@ -454,7 +499,15 @@ const DISEASES = [
     title: '급성 충수염',
     titleSub: '',
     english: 'Acute Appendicitis',
-    orderPath: 'Empirical ▸ Gastrointestinal tract ▸ Appendicitis',
+    orderRoutes: [
+      empirical('Gastrointestinal tract', 'Diverticulitis, appendicitis',
+        'diverticulitis, appendicitis (non-perforated)'
+      ),
+      empirical('Gastrointestinal tract', 'Peritonitis',
+        'secondary (bowel perforation, ruptured appendix/diverticulum)'
+      )
+    ],
+    orderNote: '비천공은 충수염과 게실염의 통합 항목에, 충수 파열은 Peritonitis 아래에 있습니다.',
     urgent: false,
     keywords: ['충수염', '맹장염', 'appendicitis', '복강내', 'RLQ', 'cefoxitin', 'cefotetan', 'ceftriaxone', 'metronidazole', 'pip/tazo', 'meropenem'],
     drugs: ['Cefoxitin', 'Cefotetan', 'Ceftriaxone', 'Metronidazole', 'Pip/tazobactam', 'Meropenem', 'Amox/clav (IV)', 'Amox/clav (PO)', 'Ciprofloxacin (IV)', 'Ciprofloxacin (PO)'],
@@ -524,7 +577,9 @@ const DISEASES = [
     title: '급성 담낭염 · 담관염',
     titleSub: '',
     english: 'Acute Cholecystitis & Cholangitis',
-    orderPath: 'Empirical ▸ Gastrointestinal tract ▸ Cholecystitis / Cholangitis',
+    orderRoutes: [
+      empirical('Hepatobiliary', 'Cholecystitis, Cholangitis', 'cholecystitis, cholangitis')
+    ],
     urgent: false,
     keywords: ['담낭염', '담관염', '담도감염', 'cholecystitis', 'cholangitis', 'Tokyo', 'ERCP', 'cefuroxime', 'cefotaxime', 'ceftriaxone', 'pip/tazo', 'ertapenem', 'meropenem', 'vancomycin', 'teicoplanin'],
     drugs: ['Cefuroxime (IV)', 'Cefotaxime', 'Ceftriaxone', 'Pip/tazobactam', 'Ertapenem', 'Meropenem', 'Vancomycin', 'Teicoplanin', 'Metronidazole'],
@@ -592,7 +647,15 @@ const DISEASES = [
     title: '급성 게실염',
     titleSub: '',
     english: 'Acute Diverticulitis',
-    orderPath: 'Empirical ▸ Gastrointestinal tract ▸ Diverticulitis',
+    orderRoutes: [
+      empirical('Gastrointestinal tract', 'Diverticulitis, appendicitis',
+        'diverticulitis, appendicitis (non-perforated)'
+      ),
+      empirical('Gastrointestinal tract', 'Peritonitis',
+        'secondary (bowel perforation, ruptured appendix/diverticulum)'
+      )
+    ],
+    orderNote: '비천공은 게실염과 충수염의 통합 항목에, 게실 파열은 Peritonitis 아래에 있습니다.',
     urgent: false,
     keywords: ['게실염', 'diverticulitis', 'LLQ', '좌하복부', 'amox/clav', 'cephalexin', 'ceftriaxone', 'metronidazole', 'ciprofloxacin', 'tigecycline'],
     drugs: ['Amox/clav (PO)', 'Amox/clav (IV)', 'Cephalexin', 'Metronidazole', 'Ceftriaxone', 'Ciprofloxacin (IV)', 'Ciprofloxacin (PO)', 'Pip/tazobactam', 'Tigecycline'],
@@ -661,7 +724,11 @@ const DISEASES = [
     title: '위·십이지장·소장 천공',
     titleSub: '',
     english: 'Perforated Peptic Ulcer & Small Bowel Perforation',
-    orderPath: 'Empirical ▸ Gastrointestinal tract ▸ Peritonitis (secondary)',
+    orderRoutes: [
+      empirical('Gastrointestinal tract', 'Peritonitis',
+        'secondary (bowel perforation, ruptured appendix/diverticulum)'
+      )
+    ],
     urgent: false,
     keywords: ['천공', '복막염', '이차성 복막염', 'peritonitis', 'PPU', 'perforation', 'ceftriaxone', 'cefotaxime', 'metronidazole', 'moxifloxacin', 'cefepime', 'tigecycline'],
     drugs: ['Ceftriaxone', 'Cefotaxime', 'Metronidazole', 'Ciprofloxacin (IV)', 'Ciprofloxacin (PO)', 'Moxifloxacin', 'Pip/tazobactam', 'Cefepime', 'Tigecycline', 'Ampicillin', 'Vancomycin'],
@@ -728,7 +795,12 @@ const DISEASES = [
     title: '화농성 간농양',
     titleSub: '',
     english: 'Pyogenic Liver Abscess',
-    orderPath: 'Empirical ▸ Gastrointestinal tract ▸ Liver abscess ▸ pyogenic',
+    orderRoutes: [
+      empirical('Hepatobiliary', 'Liver abscess',
+        'pyogenic, primary (K.pneumoniae)',
+        'pyogenic, secondary (biliary or portal vein)'
+      )
+    ],
     urgent: false,
     keywords: ['간농양', '화농성 간농양', 'liver abscess', 'PLA', 'Klebsiella', '안내염', 'ceftriaxone', 'metronidazole', 'pip/tazo', 'meropenem', '배액'],
     drugs: ['Ceftriaxone', 'Metronidazole', 'Pip/tazobactam', 'Meropenem'],
@@ -790,7 +862,13 @@ const DISEASES = [
     title: '봉와직염 · 단독',
     titleSub: '(± 피부농양)',
     english: 'Cellulitis & Erysipelas',
-    orderPath: 'Empirical ▸ Skin & Soft tissue ▸ Cellulitis (mild / moderate to severe) · Erysipelas',
+    orderRoutes: [
+      empirical('Skin & Soft tissue', 'Cellulitis',
+        'mild to moderate',
+        'severe'
+      ),
+      empirical('Skin & Soft tissue', 'Erysipelas', 'erysipelas')
+    ],
     urgent: false,
     keywords: ['봉와직염', '단독', '피부농양', '연조직염', 'cellulitis', 'erysipelas', 'abscess', 'cephalexin', 'cefazolin', 'nafcillin', 'amp/sulbactam', 'clindamycin', 'vancomycin', 'MRSA'],
     drugs: ['Cephalexin', 'Amox/clav (PO)', 'Cefazolin', 'Nafcillin', 'Amp/sulbactam', 'Vancomycin', 'Clindamycin', 'TMP-SMX', 'Doxycycline'],
@@ -857,7 +935,10 @@ const DISEASES = [
     title: '당뇨발 감염',
     titleSub: '',
     english: 'Diabetic Foot Infection',
-    orderPath: 'Empirical ▸ Skin & Soft tissue ▸ Diabetic foot infection',
+    orderRoutes: [
+      empirical('Skin & Soft tissue', 'Diabetic foot infection')
+    ],
+    orderNote: '임상 상황은 mild/moderate와 severe ulcer로 시작하는 두 항목입니다. 복사 범위는 진단명까지입니다.',
     urgent: false,
     keywords: ['당뇨발', '당뇨족', 'DFI', 'diabetic foot', '골수염', 'probe-to-bone', 'ABI', 'amp/sulbactam', 'pip/tazo', 'vancomycin', 'cefepime', 'meropenem'],
     drugs: ['Cephalexin', 'Amox/clav (PO)', 'Amp/sulbactam', 'Ceftriaxone', 'Metronidazole', 'Pip/tazobactam', 'Vancomycin', 'Cefepime', 'Meropenem', 'Levofloxacin'],
@@ -927,7 +1008,11 @@ const DISEASES = [
     title: '괴사성 연조직 감염',
     titleSub: '',
     english: 'Necrotizing Soft Tissue Infection / Fasciitis',
-    orderPath: 'Empirical ▸ Skin & Soft tissue ▸ Necrotizing fasciitis / Gas gangrene',
+    orderRoutes: [
+      empirical('Skin & Soft tissue', 'Necrotizing Fasciitis'),
+      empirical('Skin & Soft tissue', 'Gas gangrene', 'gas gangrene')
+    ],
+    orderNote: 'Necrotizing Fasciitis는 type I과 type II로 나뉩니다. 이 경로는 진단명까지 복사됩니다.',
     urgent: true,
     urgentTag: '응급 수술',
     keywords: ['괴사성', '근막염', 'NSTI', 'necrotizing fasciitis', 'gas gangrene', 'LRINEC', 'vibrio', '비브리오', 'aeromonas', 'clindamycin', 'pip/tazo', 'vancomycin', 'meropenem', 'debridement'],
@@ -993,7 +1078,13 @@ const DISEASES = [
     title: '급성 세균성 수막염',
     titleSub: '',
     english: 'Acute Bacterial Meningitis',
-    orderPath: 'Empirical ▸ Central Nervous system ▸ Meningitis, acute bacterial ▸ 18–50 / >50·면역저하 / 수술후',
+    orderRoutes: [
+      empirical('Central Nervous system', 'Meningitis, acute bacterial',
+        '18-50 yrs, immunocompetent',
+        '> 50 yrs, alcoholics, immunocompromised',
+        'post-surgical/traumatic'
+      )
+    ],
     urgent: true,
     urgentTag: '60분 이내 투여',
     keywords: ['수막염', '뇌수막염', 'meningitis', 'CSF', '요추천자', 'Listeria', 'dexamethasone', 'ceftriaxone', 'vancomycin', 'ampicillin', 'ceftazidime', 'cefepime', 'meropenem', 'acyclovir'],
@@ -1068,7 +1159,12 @@ const DISEASES = [
     title: '뇌농양',
     titleSub: '',
     english: 'Brain Abscess',
-    orderPath: 'Empirical ▸ Central Nervous system ▸ Brain abscess ▸ Immunocompetent',
+    orderRoutes: [
+      empirical('Central Nervous system', 'Brain abscess',
+        'primary, immunocompetent',
+        'post-surgical/traumatic'
+      )
+    ],
     urgent: true,
     urgentTag: 'LP 금기',
     keywords: ['뇌농양', 'brain abscess', 'ring enhancement', '요추천자 금기', 'Nocardia', 'Toxoplasma', 'ceftriaxone', 'metronidazole', 'meropenem', 'vancomycin', 'voriconazole', 'TMP-SMX'],
@@ -1137,7 +1233,12 @@ const DISEASES = [
     title: 'C. difficile 감염',
     titleSub: '',
     english: 'Clostridioides difficile Infection (CDI)',
-    orderPath: 'Empirical ▸ Gastrointestinal tract ▸ Diarrhea, C.difficile associated',
+    orderRoutes: [
+      empirical('Gastrointestinal tract', 'Clostridioides difficile colitis',
+        'mild to moderate',
+        'fulminant, severe complicated (ileus, megacolon, shock)'
+      )
+    ],
     urgent: false,
     keywords: ['CDI', 'C. diff', 'C. difficile', '설사', '위막성 대장염', '항생제 연관 설사', 'vancomycin', 'fidaxomicin', 'metronidazole', 'rifaximin', '대변이식', '손씻기'],
     drugs: ['Vancomycin', 'Metronidazole'],
@@ -1198,7 +1299,17 @@ const DISEASES = [
     title: '감염성 심내막염',
     titleSub: '',
     english: 'Infective Endocarditis (IE)',
-    orderPath: 'Empirical ▸ Cardiovascular system ▸ Endocarditis, native valve (acute) / prosthetic valve',
+    orderRoutes: [
+      empirical('Cardiovascular system', 'Endocarditis, native valve',
+        'acute',
+        'subacute'
+      ),
+      empirical('Cardiovascular system', 'Endocarditis, prosthetic valve',
+        'early (<1 year)',
+        'late (>1 year)'
+      )
+    ],
+    orderNote: '인공판막 메뉴는 수술 후 1년 미만과 초과로 나뉩니다. 정확히 1년인 시점은 표기에 포함되지 않습니다.',
     urgent: false,
     keywords: ['심내막염', 'IE', 'endocarditis', '판막', '인공판막', 'TTE', 'TEE', 'vegetation', 'amp/sulbactam', 'gentamicin', 'vancomycin', 'rifampin', 'nafcillin', 'cefazolin', 'ampicillin', 'ceftriaxone'],
     drugs: ['Amp/sulbactam', 'Gentamicin', 'Vancomycin', 'Rifampin', 'Nafcillin', 'Cefazolin', 'Ceftriaxone', 'Ampicillin'],
@@ -1270,7 +1381,11 @@ const DISEASES = [
     title: '호중구감소 발열',
     titleSub: '',
     english: 'Febrile Neutropenia',
-    orderPath: 'Empirical ▸ Systemic febrile illness ▸ Neutropenic fever',
+    orderRoutes: [
+      empirical('Systemic febrile illness', 'Neutropenic fever')
+    ],
+    orderWarning: 'MASCC 21점 이상은 합병증 저위험입니다. EMR의 입원(≥21점)과 외래(<21점) 표기는 본문 기준과 반대입니다. 점수만으로 입원 여부를 결정하지 마세요.',
+    orderNote: '입원은 bacteria와 fungus로 나뉩니다. 복사 범위는 Neutropenic fever까지입니다.',
     urgent: true,
     urgentTag: '1시간 이내 투여',
     keywords: ['호중구감소', '호중구감소성 발열', 'FN', 'neutropenic fever', 'ANC', 'MASCC', 'pip/tazo', 'cefepime', 'meropenem', 'ciprofloxacin', 'amox/clav', 'vancomycin', '항진균제'],
@@ -1338,7 +1453,11 @@ const DISEASES = [
     title: '감염 척추염',
     titleSub: '(경막외 농양)',
     english: 'Pyogenic Vertebral Osteomyelitis',
-    orderPath: 'Empirical ▸ Bone & Joint ▸ osteomyelitis(척추)',
+    orderRoutes: [
+      empirical('Bone & Joint', 'Prosthesis related infection', 'long bone/vertebral osteomyelitis'),
+      empirical('Central Nervous system', 'Spinal epidural abscess', 'hematogenous or direct extension from bone')
+    ],
+    orderNote: '척추 골수염은 인공삽입물 관련 감염 아래에, 척추 경막외 농양은 중추신경계 아래에 표시됩니다.',
     urgent: false,
     keywords: ['척추염', '경막외 농양', 'vertebral osteomyelitis', 'spondylodiscitis', 'epidural abscess', '결핵성 척추염', '요통', 'vancomycin', 'ceftriaxone', 'cefepime', 'nafcillin', 'cefazolin'],
     drugs: ['Vancomycin', 'Ceftriaxone', 'Cefepime', 'Nafcillin', 'Cefazolin'],
@@ -1403,7 +1522,16 @@ const DISEASES = [
     title: '골수염 · 화농성 관절염',
     titleSub: '',
     english: 'Osteomyelitis & Septic Arthritis (± PJI)',
-    orderPath: 'Empirical ▸ Bone & Joint ▸ osteomyelitis / Septic arthritis / Prosthesis-related',
+    orderRoutes: [
+      empirical('Bone & Joint', 'Acute hematogenous osteomyelitis', 'adult'),
+      empirical('Bone & Joint', 'Septic arthritis',
+        'acute, polyarticular',
+        'acute, monoarticular',
+        'prosthetic joint/post operative'
+      ),
+      empirical('Bone & Joint', 'Prosthesis related infection', 'long bone/vertebral osteomyelitis')
+    ],
+    orderNote: '인공관절 및 수술 후 항목은 Septic arthritis 아래에 있습니다. Prosthesis related infection의 하위 항목은 장골 및 척추 골수염입니다.',
     urgent: false,
     keywords: ['골수염', '화농성 관절염', '인공관절', 'PJI', 'osteomyelitis', 'septic arthritis', 'DAIR', 'OVIVA', '임균', 'cefazolin', 'vancomycin', 'ceftriaxone', 'cefepime', 'nafcillin', 'rifampin', 'levofloxacin'],
     drugs: ['Cefazolin', 'Vancomycin', 'Ceftriaxone', 'Cefepime', 'Nafcillin', 'Rifampin', 'Levofloxacin', 'Doxycycline'],
@@ -1470,7 +1598,12 @@ const DISEASES = [
     title: '칸디다 혈증',
     titleSub: '',
     english: 'Candidemia',
-    orderPath: 'Pathogen ▸ Blood ▸ Fungi ▸ Candida',
+    orderRoutes: [
+      byPathogen('Blood', 'Yeast like cell',
+        'Candida albicans, tropicalis, parapsilosis, lusitaniae',
+        'Candida glabrata, krusei, auris'
+      )
+    ],
     urgent: false,
     keywords: ['칸디다', '칸디다혈증', 'candidemia', 'candida', '진균', 'caspofungin', 'micafungin', 'fluconazole', 'echinocandin', 'BDG', '안저검사', 'C. auris'],
     drugs: ['Caspofungin', 'Micafungin', 'Fluconazole'],
@@ -1531,7 +1664,14 @@ const DISEASES = [
     title: '침습성 아스페르길루스증',
     titleSub: '',
     english: 'Invasive Aspergillosis (IA)',
-    orderPath: '전용 노드 없음 — 직접 오더 / ID 협진 (voriconazole · isavuconazole)',
+    orderRoutes: [
+      byPathogen('Respiratory specimen', 'Aspergillosis',
+        'proven/probable invasive pulmonary aspergillosis',
+        'possible invasive, chronic/subacute pulmonary aspergillosis'
+      )
+    ],
+    orderNote: '호흡기 검체에서 확인한 폐아스페르길루스증 경로입니다. 폐외 감염의 전용 경로는 확인되지 않았습니다.',
+    orderReminder: '직접 오더 / ID 협진 (voriconazole · isavuconazole)',
     urgent: false,
     keywords: ['아스페르길루스', '아스페르길루스증', 'IA', 'aspergillosis', 'halo sign', 'air-crescent', 'voriconazole', 'isavuconazole', 'posaconazole', 'L-AmB', 'amphotericin', 'TDM'],
     drugs: ['Voriconazole', 'Isavuconazole', 'Posaconazole', 'Amphotericin B'],
@@ -1587,7 +1727,10 @@ const DISEASES = [
     title: '주폐포자충 폐렴',
     titleSub: '(PJP)',
     english: 'Pneumocystis jirovecii Pneumonia',
-    orderPath: '전용 노드 없음 — 직접 오더 / ID 협진 (TMP-SMX)',
+    orderRoutes: [
+      byPathogen('Respiratory specimen', 'Pneumocystis jirovecii pneumonia (PCP)', 'PCP')
+    ],
+    orderReminder: '직접 오더 / ID 협진 (TMP-SMX)',
     urgent: false,
     keywords: ['PJP', 'PCP', '주폐포자충', 'pneumocystis', 'TMP-SMX', 'bactrim', 'HIV', '스테로이드', 'prednisone', 'pentamidine', 'atovaquone', 'dapsone', 'primaquine', 'GGO'],
     drugs: ['TMP-SMX', 'Clindamycin'],
@@ -1649,7 +1792,8 @@ const DISEASES = [
     title: '카테터 관련 혈류감염',
     titleSub: '',
     english: 'Catheter-Related BSI (CRBSI)',
-    orderPath: 'Empirical ▸ Systemic febrile illness ▸ Catheter-related infection',
+    orderRoutes: [],
+    orderNote: '카테터 관련 혈류감염 전용 경로는 확인되지 않았습니다. Systemic febrile illness의 Bacteremia는 균 형태별로 나뉩니다.',
     urgent: false,
     keywords: ['CRBSI', '카테터', '중심정맥관', '혈류감염', '균혈증', 'DTP', 'vancomycin', 'cefepime', 'pip/tazo', 'cefazolin', 'nafcillin', 'ampicillin'],
     drugs: ['Vancomycin', 'Cefepime', 'Pip/tazobactam', 'Cefazolin', 'Nafcillin', 'Ampicillin'],
@@ -1716,7 +1860,8 @@ const DISEASES = [
     title: '패혈증 · 패혈성 쇼크',
     titleSub: '',
     english: 'Sepsis & Septic Shock — 초기 1시간',
-    orderPath: 'Empirical ▸ 추정 감염원별 해부부위 노드 (불명 시 Systemic febrile illness)',
+    orderRoutes: [],
+    orderNote: '감염원이 추정되면 Empirical antibiotics에서 해당 부위를 확인합니다. 감염원 불명 패혈증 및 패혈성 쇼크의 전용 경로는 확인되지 않았습니다.',
     urgent: true,
     urgentTag: '초기 1시간',
     keywords: ['패혈증', '패혈성 쇼크', 'sepsis', 'septic shock', 'SOFA', 'NEWS', 'MEWS', 'SIRS', 'lactate', '젖산', 'norepinephrine', 'MAP', 'vancomycin', 'pip/tazo', 'cefepime', 'SSC 2026', '연장주입'],
@@ -1786,7 +1931,9 @@ const DISEASES = [
     title: '대상포진',
     titleSub: '',
     english: 'Herpes Zoster',
-    orderPath: '전용 노드 없음 — 직접 오더 (acyclovir · valacyclovir)',
+    orderRoutes: [],
+    orderNote: '대상포진 전용 경로는 확인되지 않았습니다. 뇌척수액과 뇌염 메뉴의 VZV는 중추신경계 감염 항목입니다.',
+    orderReminder: '직접 오더 (acyclovir · valacyclovir)',
     urgent: false,
     keywords: ['대상포진', 'herpes zoster', 'shingles', 'VZV', 'Hutchinson', 'Ramsay Hunt', 'PHN', 'valacyclovir', 'acyclovir', 'famciclovir', '싱그릭스', '신경독성'],
     drugs: ['Valacyclovir', 'Acyclovir (PO)', 'Acyclovir (IV)'],
@@ -1852,7 +1999,9 @@ const DISEASES = [
     title: '수두 · 단순포진',
     titleSub: '',
     english: 'Varicella (VZV) & Herpes Simplex (HSV)',
-    orderPath: '전용 노드 없음 — 직접 오더',
+    orderRoutes: [],
+    orderNote: '수두 및 단순포진 전용 경로는 확인되지 않았습니다. 뇌척수액과 뇌염 메뉴의 HSV, VZV는 중추신경계 감염 항목입니다.',
+    orderReminder: '직접 오더',
     urgent: false,
     keywords: ['수두', '단순포진', 'VZV', 'HSV', 'varicella', 'herpes simplex', '뇌염', '성기 포진', 'acyclovir', 'valacyclovir', 'VZIG', '제2급'],
     drugs: ['Acyclovir (PO)', 'Acyclovir (IV)', 'Valacyclovir'],
@@ -1916,7 +2065,10 @@ const DISEASES = [
     title: '인플루엔자',
     titleSub: '',
     english: 'Influenza',
-    orderPath: 'Empirical ▸ Systemic febrile illness ▸ Influenza',
+    orderRoutes: [
+      empirical('Respiratory tract', 'Influenza', 'Influenza'),
+      byPathogen('Respiratory specimen', 'Influenza', 'influenza')
+    ],
     urgent: false,
     keywords: ['인플루엔자', '독감', 'flu', 'influenza', 'oseltamivir', '타미플루', 'peramivir', '페라미플루', 'baloxavir', '조플루자', 'zanamivir'],
     drugs: ['Oseltamivir', 'Peramivir', 'Baloxavir'],
@@ -1980,7 +2132,11 @@ const DISEASES = [
     title: '말라리아 ①',
     titleSub: '(국내)',
     english: 'Malaria — 국내발생 삼일열 (P. vivax)',
-    orderPath: '전용 노드 없음 — 직접 오더 / 클로로퀸·프리마퀸 모두 경구',
+    orderRoutes: [
+      byPathogen('Others', 'Malaria', 'vivax malaria')
+    ],
+    orderNote: 'EMR은 원충 종으로 구분합니다. 국내 삼일열에 해당하는 항목입니다.',
+    orderReminder: '클로로퀸·프리마퀸 모두 경구',
     urgent: false,
     keywords: ['말라리아', '삼일열', 'malaria', 'vivax', 'chloroquine', '클로로퀸', 'primaquine', '프리마퀸', 'tafenoquine', 'G6PD', '피라맥스', '제3급'],
     drugs: ['Chloroquine', 'Primaquine'],
@@ -2056,7 +2212,14 @@ const DISEASES = [
     title: '말라리아 ②',
     titleSub: '(해외유입)',
     english: 'Malaria — 해외유입 · 중증 · 예방요법',
-    orderPath: '전용 노드 없음 — 직접 오더 / 중증은 권역 비축 artesunate 요청',
+    orderRoutes: [
+      byPathogen('Others', 'Malaria',
+        'vivax malaria',
+        'falcifarum malaria'
+      )
+    ],
+    orderNote: 'EMR은 원충 종으로 구분합니다. 열대열 항목은 화면에 falcifarum malaria로 표시되며 표준 종명은 P. falciparum입니다. 이 메뉴에는 중증도 및 예방 분기가 없습니다.',
+    orderReminder: '중증은 권역 비축 artesunate 요청',
     urgent: true,
     urgentTag: '열대열 입원',
     keywords: ['말라리아', '해외유입', '열대열', 'malaria', 'falciparum', 'artesunate', '피라맥스', 'pyramax', 'atovaquone', 'mefloquine', 'primaquine', 'quinine', '여행자 예방', '제3급'],
@@ -2125,6 +2288,13 @@ const DISEASES = [
     ]
   }
 ];
+
+// 검색 및 이전 버전과의 호환용 텍스트. 주의 사항과 미확인 메뉴는 복사할 경로에 넣지 않습니다.
+for (const disease of DISEASES) {
+  disease.orderPath = disease.orderRoutes.flatMap(({ base, choices }) =>
+    choices.length ? choices.map(item => item.path) : [base]
+  ).join('\n');
+}
 
 window.EUMC_ASP.CATEGORIES = CATEGORIES;
 window.EUMC_ASP.DISEASES = DISEASES;
