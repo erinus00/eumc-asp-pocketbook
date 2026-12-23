@@ -3,7 +3,7 @@
 
   // 앱 버전 · 자료 기준일 (지침 개정 시 sw.js의 CACHE_NAME과 함께 올려 주세요)
   const APP_INFO = {
-    version: '1.2.2',
+    version: '1.2.3',
     updated: '2026-12-23',
     appendixA: '원내 신기능/HD 항균제 Guideline 2026.6',
     appendixB: '2026-09-15 (초안)'
@@ -107,6 +107,7 @@ function escapeHtml(str) {
 function normalize(str) {
   return String(str || '')
     .toLowerCase()
+    .replace(/호중구/g, '중성구')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -1222,7 +1223,7 @@ function updateCsf(prefix) {
   });
   res.classList.remove('warn');
   if (!out) {
-    res.innerHTML = 'CSF WBC · protein · glucose를 입력하면 판정 결과가 표시됩니다. 호중구 %와 혈청 glucose를 함께 넣으면 더 정확합니다.';
+    res.innerHTML = 'CSF WBC · protein · glucose를 입력하면 판정 결과가 표시됩니다. 중성구 %와 혈청 glucose를 함께 넣으면 더 정확합니다.';
     return;
   }
   let headline;
@@ -1244,7 +1245,7 @@ function updateCsf(prefix) {
   }
   const extra = [];
   if (out.hasRatio) extra.push(`CSF/혈청 glucose 비 ${out.ratio.toFixed(2)}`);
-  if (out.neutrophils !== null) extra.push(`호중구 ${out.neutrophils.toLocaleString()}/µL`);
+  if (out.neutrophils !== null) extra.push(`중성구 ${out.neutrophils.toLocaleString()}/µL`);
 
   res.innerHTML = `
     ${headline}
@@ -1285,7 +1286,7 @@ function updateCsf(prefix) {
     <div class="calc-note">◎ 전형 범위 · ○ 가능 범위 · ✕ 벗어남 · – 미입력</div>
     <ul class="calc-notes">
       <li>전형 소견 범위와의 부합도일 뿐 진단이 아닙니다. 범위가 서로 겹치며, 결핵성과 진균성은 이 수치만으로 구분되지 않습니다.</li>
-      <li>초기 세균성 수막염 · 항생제 선행 투여 · <em>Listeria</em>는 림프구 우세일 수 있고, 초기 바이러스성은 호중구 우세일 수 있습니다.</li>
+      <li>초기 세균성 수막염 · 항생제 선행 투여 · <em>Listeria</em>는 림프구 우세일 수 있고, 초기 바이러스성은 중성구 우세일 수 있습니다.</li>
       <li>세균성을 배제하지 못하면 결과를 기다리지 말고 항생제를 시작합니다.</li>
     </ul>`;
 }
@@ -1486,7 +1487,7 @@ function renderSettingsView() {
         <ul class="bullet-list" style="font-size:0.84rem;">
           <li><strong>원본 자료</strong> 이화의료원 항생제 사용 포켓북 (EUMC ASP) p.1–${DISEASES.length}</li>
           <li><strong>EMR 처방 경로</strong> 이대서울병원 항생제 처방 화면 (2026-12-22). 메뉴명과 선택 순서를 대조했습니다. 실제 연결 약제와 용량은 대조 범위에 포함하지 않았습니다.</li>
-          <li><strong>19쪽 MASCC 위험 구분</strong> ASCO/IDSA 발열성 호중구감소증 외래 관리 지침 (2018), 표 2 및 그림 1</li>
+          <li><strong>19쪽 MASCC 위험 구분</strong> ASCO/IDSA 중성구감소열 외래 관리 지침 (2018), 표 2 및 그림 1</li>
           <li><strong>부록 A 근거:</strong> ${escapeHtml(APP_INFO.appendixA)}</li>
           <li><strong>부록 B (다제내성균 신규 항균제):</strong> 개정일 ${escapeHtml(APP_INFO.appendixB)}</li>
           <li><strong>앱 버전</strong> v${escapeHtml(APP_INFO.version)} · 자료 갱신 ${escapeHtml(APP_INFO.updated)}${standaloneFile ? '' : ' · 오프라인 캐시로 이전 판이 보이면 온라인 상태에서 앱을 다시 여세요.'}</li>

@@ -1095,8 +1095,8 @@ const DISEASES = [
         '발열 · 경부강직 · 의식변화 중 ≥2가지',
         '혈액배양 후 즉시 요추천자 시행 — <strong>항생제는 응급실 도착 60분 이내 투여</strong>',
         '(CSF 검사 전 CT 선행해야 하는 경우: 면역저하 · 경련 · 유두부종 · 의식저하 · 국소신경학 징후)',
-        '<strong>CSF 전형 소견 (세균성):</strong> WBC 1,000–5,000/µL (호중구 ≥80%) · protein 100–500 mg/dL · glucose &lt;40 mg/dL · CSF/혈청 glucose 비 &lt;0.4',
-        '다음 중 하나라도 해당하면 세균성 가능성 ≥99%: glucose &lt;34 mg/dL · CSF/혈청 glucose 비 &lt;0.23 · protein &gt;220 mg/dL · WBC &gt;2,000/µL · 호중구 &gt;1,180/µL'
+        '<strong>CSF 전형 소견 (세균성):</strong> WBC 1,000–5,000/µL (중성구 ≥80%) · protein 100–500 mg/dL · glucose &lt;40 mg/dL · CSF/혈청 glucose 비 &lt;0.4',
+        '다음 중 하나라도 해당하면 세균성 가능성 ≥99%: glucose &lt;34 mg/dL · CSF/혈청 glucose 비 &lt;0.23 · protein &gt;220 mg/dL · WBC &gt;2,000/µL · 중성구 &gt;1,180/µL'
       ],
       calculatorId: 'csf'
     },
@@ -1378,7 +1378,7 @@ const DISEASES = [
     page: 19,
     categoryId: 'immuno',
     categoryLabel: '면역저하자 감염',
-    title: '호중구감소 발열',
+    title: '중성구감소열(호중구감소성 발열)',
     titleSub: '',
     english: 'Febrile Neutropenia',
     orderRoutes: [
@@ -1387,7 +1387,7 @@ const DISEASES = [
     orderNote: '입원은 bacteria와 fungus로 나뉩니다.',
     urgent: true,
     urgentTag: '1시간 이내 투여',
-    keywords: ['호중구감소', '호중구감소성 발열', 'FN', 'neutropenic fever', 'ANC', 'MASCC', 'pip/tazo', 'cefepime', 'meropenem', 'ciprofloxacin', 'amox/clav', 'vancomycin', '항진균제'],
+    keywords: ['중성구감소발열', '중성구감소성발열', 'FN', 'neutropenic fever', 'ANC', 'MASCC', 'pip/tazo', 'cefepime', 'meropenem', 'ciprofloxacin', 'amox/clav', 'vancomycin', '항진균제'],
     drugs: ['Pip/tazobactam', 'Cefepime', 'Meropenem', 'Ciprofloxacin (PO)', 'Ciprofloxacin (IV)', 'Amox/clav (PO)', 'Vancomycin'],
     sec1: {
       title: '언제 의심할까 / 진단',
@@ -1609,7 +1609,7 @@ const DISEASES = [
     sec1: {
       title: '언제 의심할까 / 진단',
       items: [
-        '위험인자(중심정맥관·광범위항생제·TPN·복부수술·CRRT·호중구감소) + 원인불명 발열.',
+        '위험인자(중심정맥관·광범위항생제·TPN·복부수술·CRRT·중성구감소) + 원인불명 발열.',
         '혈액배양 민감도 40–50% — 음성이 배제 근거 아님. BDG는 배제에 유용.'
       ]
     },
@@ -1624,7 +1624,7 @@ const DISEASES = [
       rows: [
         { label: '1차 추천', regimen: 'Caspofungin 70→50 qd 또는 Micafungin 100 mg IV q24h\n또는 Fluconazole IV 800 mg (12 mg/kg) loading → 400 mg (6 mg/kg) qd' }
       ],
-      note: '— echinocandin이 fluconazole보다 우선 (호중구감소·불안정 시 필수)'
+      note: '— echinocandin이 fluconazole보다 우선 (중성구감소·불안정 시 필수)'
     },
     sec4: {
       title: '2차 약제 · 특수상황',
@@ -1677,7 +1677,7 @@ const DISEASES = [
     sec1: {
       title: '언제 의심할까 / 진단',
       items: [
-        '<strong>고위험군 위험인자 (+):</strong> 장기간의 호중구감소 · 동종조혈모이식 · GVHD · 고용량 스테로이드 · 중증 인플루엔자 / COVID-19 후 <strong>+ 폐병변 (영상검사로 확인).</strong>',
+        '<strong>고위험군 위험인자 (+):</strong> 장기간의 중성구감소 · 동종조혈모이식 · GVHD · 고용량 스테로이드 · 중증 인플루엔자 / COVID-19 후 <strong>+ 폐병변 (영상검사로 확인).</strong>',
         '폐 CT에서 halo sign 확인(초기에 보이는 소견) → 중기~후기에는 air-crescent로 변함'
       ]
     },
@@ -1816,7 +1816,7 @@ const DISEASES = [
       title: '1차 경험적 항생제 추천 (정상신기능 기준)',
       rows: [
         { label: '경험적', regimen: 'Vancomycin 부하 20–35 mg/kg → 15–20 mg/kg q8–12h' },
-        { label: '그람음성 추가', regimen: '불안정·호중구감소·femoral cath/투석 → Cefepime 또는 Pip/tazo' },
+        { label: '그람음성 추가', regimen: '불안정·중성구감소·femoral cath/투석 → Cefepime 또는 Pip/tazo' },
         { label: '항진균 추가 고려', regimen: 'TPN · 혈액암 · femoral cath' }
       ]
     },

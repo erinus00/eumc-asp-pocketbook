@@ -402,7 +402,7 @@ const CSF_PROFILES = [
     id: 'bacterial',
     label: '세균성',
     wbc: '1,000–5,000 (100–10,000↑)',
-    diff: '호중구 ≥80%',
+    diff: '중성구 ≥80%',
     protein: '100–500',
     glucose: '<40 (CSF/혈청 <0.4)',
     next: '즉시 항생제 + dexamethasone · 그람염색/배양 · 혈액배양'
@@ -493,7 +493,7 @@ function interpretCsf({ wbc, pmn, protein, glucose, serumGlucose }) {
   if (hasRatio && ratio < 0.23) strong.push('CSF/혈청 glucose 비 <0.23');
   if (P > 220) strong.push('protein >220 mg/dL');
   if (W > 2000) strong.push('WBC >2,000/µL');
-  if (hasPmn && (W * N) / 100 > 1180) strong.push('호중구 >1,180/µL');
+  if (hasPmn && (W * N) / 100 > 1180) strong.push('중성구 >1,180/µL');
 
   const normal = W <= 5 && P <= 45 && (hasRatio ? ratio >= 0.6 : G >= 45);
   const top = results[0];
@@ -503,7 +503,7 @@ function interpretCsf({ wbc, pmn, protein, glucose, serumGlucose }) {
 }
 
 // ===== 관절액 결과 판정 =====
-// 자연관절: 관절액 WBC·호중구 분율의 통상 분류와 화농성 관절염 우도비(Margaretten, JAMA 2007).
+// 자연관절: 관절액 WBC·중성구 분율의 통상 분류와 화농성 관절염 우도비(Margaretten, JAMA 2007).
 // 인공관절: 2018 ICM PJI 정의의 관절액 기준(급성 >10,000 · PMN >90% / 만성 >3,000 · PMN >80%).
 function interpretSynovial({ wbc, pmn, crystal, joint }) {
   const W = parseFloat(wbc);
@@ -534,7 +534,7 @@ function interpretSynovial({ wbc, pmn, crystal, joint }) {
       verdict = 'PJI 관절액 기준 미만';
       detail = `${label} 기준(WBC >${wCut.toLocaleString()} · PMN >${nCut}%)에 못 미칩니다. 임상적으로 의심되면 재천자 · 배양을 진행하십시오.`;
     }
-    if (!hasPmn) notes.push('호중구(PMN) %를 입력하면 두 항목을 모두 평가합니다.');
+    if (!hasPmn) notes.push('중성구(PMN) %를 입력하면 두 항목을 모두 평가합니다.');
     notes.push('인공관절은 자연관절보다 훨씬 낮은 수치에서도 감염입니다 — 자연관절 기준(>50,000)을 적용하지 않습니다.');
     notes.push('정형외과 + 감염내과 공동 진료 · 항생제 투여 전 배양 확보(안정된 환자).');
     return { level, verdict, detail, notes, category: 'pji' };
@@ -629,7 +629,7 @@ function renderCsfWidget(prefix = 'csf') {
           <input type="number" min="0" inputmode="decimal" class="csf-in" id="${prefix}-wbc" data-prefix="${prefix}" placeholder="예: 1500" />
         </label>
         <label class="input-field">
-          <span>호중구 % (선택)</span>
+          <span>중성구 % (선택)</span>
           <input type="number" min="0" max="100" inputmode="decimal" class="csf-in" id="${prefix}-pmn" data-prefix="${prefix}" placeholder="예: 85" />
         </label>
         <label class="input-field">
@@ -656,7 +656,7 @@ function renderSynovialWidget(prefix = 'syn') {
       <div class="calc-card-head">
         <div>
           <h4>관절액 결과 판정기</h4>
-          <p class="calc-sub">관절액 WBC · 호중구 %로 화농성 관절염 / 인공관절 감염 가능성 표시 (p.21)</p>
+          <p class="calc-sub">관절액 WBC · 중성구 %로 화농성 관절염 / 인공관절 감염 가능성 표시 (p.21)</p>
         </div>
       </div>
       <div class="grid-2">
@@ -681,7 +681,7 @@ function renderSynovialWidget(prefix = 'syn') {
           <input type="number" min="0" inputmode="decimal" class="syn-in" id="${prefix}-wbc" data-prefix="${prefix}" placeholder="예: 65000" />
         </label>
         <label class="input-field">
-          <span>호중구(PMN) % (선택)</span>
+          <span>중성구(PMN) % (선택)</span>
           <input type="number" min="0" max="100" inputmode="decimal" class="syn-in" id="${prefix}-pmn" data-prefix="${prefix}" placeholder="예: 92" />
         </label>
       </div>
