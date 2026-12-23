@@ -1311,7 +1311,7 @@ const DISEASES = [
     ],
     orderNote: '인공판막 메뉴는 수술 후 1년 미만과 초과로 나뉩니다. 정확히 1년인 시점은 표기에 포함되지 않습니다.',
     urgent: false,
-    keywords: ['심내막염', 'IE', 'endocarditis', '판막', '인공판막', 'TTE', 'TEE', 'vegetation', 'amp/sulbactam', 'gentamicin', 'vancomycin', 'rifampin', 'nafcillin', 'cefazolin', 'ampicillin', 'ceftriaxone'],
+    keywords: ['심내막염', 'IE', 'endocarditis', '2023 Duke-ISCVID', 'Modified Duke criteria', '듀크 기준', '듀크기준', '판막', '인공판막', 'TTE', 'TEE', 'vegetation', 'amp/sulbactam', 'gentamicin', 'vancomycin', 'rifampin', 'nafcillin', 'cefazolin', 'ampicillin', 'ceftriaxone'],
     drugs: ['Amp/sulbactam', 'Gentamicin', 'Vancomycin', 'Rifampin', 'Nafcillin', 'Cefazolin', 'Ceftriaxone', 'Ampicillin'],
     sec1: {
       title: '언제 의심할까 / 진단',
@@ -1319,7 +1319,8 @@ const DISEASES = [
         '원인불명 발열 + 판막질환(혹은 인공판막) · 정맥약물 · 최근 균혈증이 있었으면 의심',
         '혈액배양, 서로 다른 부위에서 3세트(≥1h 간격) 항생제 사용 전 시행.',
         'TTE → 필요 시 TEE. 배양음성 IE는 사전 항생제·특수 균 고려.'
-      ]
+      ],
+      calculatorId: 'duke'
     },
     sec2: {
       title: '주요 원인균',

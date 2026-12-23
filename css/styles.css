@@ -886,6 +886,167 @@ body.mobile-detail-open .detail-pane {
   margin-top: 10px;
 }
 
+/* 18쪽 감염성 심내막염 · Duke-ISCVID */
+#dukeHost, .duke { scroll-margin-top: calc(var(--header-h) + var(--safe-top) + 10px); }
+.duke {
+  --duke-accent: var(--ewha-green-dark);
+  margin-top: 12px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+[data-theme="dark"] .duke { --duke-accent: #95e6b9; }
+.duke summary { cursor: pointer; }
+.duke summary:focus-visible, .duke button:focus-visible, .duke input:focus-visible {
+  outline: 3px solid var(--info);
+  outline-offset: 2px;
+}
+.duke .duke-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid var(--ewha-mint-border);
+  background: var(--ewha-mint-bg);
+  border-radius: 10px;
+  color: var(--duke-accent);
+  font-weight: 800;
+  list-style: none;
+}
+.duke-head::-webkit-details-marker { display: none; }
+.duke-icon { display: flex; flex: none; }
+.duke-head small, .duke-brief {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.duke-brief:not(:empty) { margin-top: 5px; font-weight: 700; color: var(--text); }
+.duke[open] .duke-brief { display: none; }
+.duke-chevron {
+  margin: 0 4px 4px auto;
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  flex: none;
+  transform: rotate(45deg);
+}
+.duke[open] .duke-chevron { transform: rotate(225deg); margin-bottom: -4px; }
+.duke[open] .duke-head { border-radius: 10px 10px 0 0; }
+.duke-body {
+  border: 1px solid var(--border-strong);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+}
+.duke-bar {
+  position: sticky;
+  top: calc(var(--header-h) + var(--safe-top));
+  z-index: 5;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 10px 12px;
+  color: var(--text);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.duke-result { flex: 1; min-width: 0; }
+.duke-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.duke [data-title] { font-size: 0.96rem; font-weight: 800; }
+.duke [data-score] { white-space: nowrap; font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.duke [data-reason] { color: var(--text-secondary); margin-top: 2px; font-size: 0.8rem; }
+.duke[data-status="definite"] .duke-bar, .duke[data-status="conflict"] .duke-bar { background: var(--danger-bg); }
+.duke[data-status="definite"] [data-title], .duke[data-status="conflict"] [data-title] { color: var(--danger); }
+.duke[data-status="possible"] .duke-bar { background: var(--tip-bg); }
+.duke[data-status="possible"] [data-title] { color: var(--tip-text); }
+.duke[data-status="rejected"] .duke-bar { background: var(--info-bg); }
+.duke[data-status="rejected"] [data-title] { color: var(--info); }
+.duke button {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  min-height: 40px;
+}
+.duke-instructions, .duke-explain, .duke-guide, .duke-bottom {
+  color: var(--text-secondary);
+  font-size: 0.81rem;
+}
+.duke-instructions { padding: 10px 12px 2px; }
+.duke p { margin: 0; }
+.duke p + p { margin-top: 4px; }
+.duke .duke-explain { padding: 7px 12px; }
+.duke-columns { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.duke-section { min-width: 0; }
+.duke h4, .duke h5 { margin: 0; padding: 7px 12px; }
+.duke h4 { background: var(--ewha-mint-bg); color: var(--duke-accent); font-weight: 800; font-size: 0.93rem; }
+.duke h4 span { font-size: 0.76rem; margin-left: 4px; font-weight: 600; }
+.duke h5 { font-size: 0.83rem; border-top: 1px solid var(--border); background: var(--surface-alt); }
+.duke-check {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  cursor: pointer;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  scroll-margin-block: calc(var(--header-h) + var(--safe-top) + 150px) calc(var(--tabbar-h) + 8px);
+}
+.duke-check input {
+  width: 19px;
+  height: 19px;
+  margin: 2px 0 0;
+  accent-color: var(--ewha-green);
+  flex: none;
+}
+.duke-check small { display: block; color: var(--text-secondary); font-size: 0.8rem; margin-top: 3px; }
+.duke-check .duke-lock:not([hidden]) { color: var(--info); font-weight: 700; }
+.duke-check .duke-lock[hidden] { display: none; }
+.duke-check.is-checked { background: var(--hl-bg); box-shadow: inset 3px 0 0 var(--hl-border); }
+.duke-check.is-locked { background: var(--surface-alt); cursor: default; color: var(--text-secondary); }
+.duke-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.duke-pair label + label { border-left: 1px solid var(--border); }
+.duke-guide > summary { color: var(--info); font-weight: 700; padding: 9px 12px; }
+.duke-instructions .duke-guide > summary { padding-left: 0; }
+.duke-guide > div { background: var(--surface-alt); padding: 9px 12px; }
+.duke-guide .duke-check { font-size: 0.86rem; margin-inline: -12px; }
+.duke-guide .duke-check:first-child { border-top: none; }
+.duke-rules { display: grid; grid-template-columns: auto 1fr; gap: 5px 9px; margin: 0 0 8px; }
+.duke-rules dt { color: var(--text); font-weight: 700; }
+.duke-rules dd { margin: 0; }
+.duke a { color: var(--info); text-underline-offset: 2px; }
+.duke-extra { border-top: 1px solid var(--border-strong); }
+.duke-extra > summary { padding: 12px; font-weight: 800; background: var(--surface-alt); }
+.duke-extra > summary span { font-size: 0.77rem; font-weight: 500; margin-left: 4px; color: var(--text-secondary); }
+.duke-selected:not([hidden]) { font-size: 0.77rem; margin-left: 6px; color: var(--duke-accent); white-space: nowrap; }
+.duke-finish { border-top: 1px solid var(--border-strong); }
+.duke-finish .duke-check { border: 0; }
+.duke-bottom { padding: 10px 12px; border-top: 1px solid var(--border); white-space: pre-line; }
+.duke-bottom button { width: 100%; margin-top: 8px; }
+@container (min-width: 640px) {
+  .duke-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .duke-section + .duke-section { border-left: 1px solid var(--border); }
+}
+@media (max-height: 490px), print {
+  .duke-bar { position: static; }
+}
+@media print {
+  .duke button, .duke-chevron { display: none; }
+  .duke-check, .duke-bar { break-inside: avoid; }
+}
+
 /* Section 3: Highlighted First-Line Box */
 .first-line-box {
   background: var(--ewha-mint-bg);

@@ -3,7 +3,7 @@
 
   // 앱 버전 · 자료 기준일 (지침 개정 시 sw.js의 CACHE_NAME과 함께 올려 주세요)
   const APP_INFO = {
-    version: '1.2.3',
+    version: '1.3.0',
     updated: '2026-12-23',
     appendixA: '원내 신기능/HD 항균제 Guideline 2026.6',
     appendixB: '2026-09-15 (초안)'
@@ -552,6 +552,8 @@ function renderOrderRoutes(d) {
 
 function renderDiseaseDetail() {
   const d = DISEASES.find((x) => x.id === state.selectedId) || DISEASES[0];
+  const withDuke = d.sec1.calculatorId === 'duke';
+  const currentDuke = withDuke && document.getElementById('dukeChecklist');
   const idx = DISEASES.findIndex((x) => x.id === d.id);
   const prev = idx > 0 ? DISEASES[idx - 1] : null;
   const next = idx < DISEASES.length - 1 ? DISEASES[idx + 1] : null;
@@ -594,7 +596,7 @@ function renderDiseaseDetail() {
         </ul>
         ${d.sec1.callout ? `<div class="sec-callout">${escapeHtml(d.sec1.callout)}</div>` : ''}
         ${
-          d.sec1.calculatorId
+          withDuke ? '<div id="dukeHost"></div>' : d.sec1.calculatorId
             ? `
           <button type="button" class="inline-calc-toggle" id="inlineCalcToggle" data-calc-id="${d.sec1.calculatorId}">
             🧮 ${getInlineCalcButtonLabel(d.sec1.calculatorId)}
@@ -660,6 +662,23 @@ function renderDiseaseDetail() {
       </div>
     </article>
   `;
+  if (withDuke) {
+    const host = $('#dukeHost');
+    // 즐겨찾기나 신기능 변경으로 같은 쪽을 다시 그릴 때만 현재 입력을 유지합니다.
+    if (currentDuke) host.append(currentDuke);
+    else if (window.EUMC_ASP.duke) window.EUMC_ASP.duke.mount(host);
+    else host.textContent = 'Duke 체크리스트를 불러오지 못했습니다. 온라인에서 새로고침해 주세요.';
+  }
+}
+
+function openDuke(pushHistory = true) {
+  openDisease('endocarditis', { pushHistory });
+  const panel = $('#dukeChecklist');
+  if (panel) {
+    panel.open = true;
+    panel.querySelector('summary').focus({ preventScroll: true });
+  }
+  $('#dukeHost')?.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
 // ===== Render Appendix A (Renal & HD) View =====
@@ -1000,6 +1019,15 @@ function renderToolsView() {
     ${renderMcIsaacWidget('tool-mcisaac')}
     ${renderCsfWidget('tool-csf')}
     ${renderSynovialWidget('tool-syn')}
+    <div class="calc-card">
+      <div class="calc-card-head">
+        <div>
+          <h4>감염성 심내막염 판정</h4>
+          <p class="calc-sub">2023 Duke-ISCVID · 주기준과 부기준, 병리 및 배제 근거를 확인합니다.</p>
+        </div>
+      </div>
+      <button type="button" class="secondary-btn" data-open-duke>18쪽 체크리스트 열기 →</button>
+    </div>
     ${renderLactateWidget('tool-lactate')}
     ${renderSteroidWidget('tool-steroid')}
 
@@ -1488,6 +1516,7 @@ function renderSettingsView() {
           <li><strong>원본 자료</strong> 이화의료원 항생제 사용 포켓북 (EUMC ASP) p.1–${DISEASES.length}</li>
           <li><strong>EMR 처방 경로</strong> 이대서울병원 항생제 처방 화면 (2026-12-22). 메뉴명과 선택 순서를 대조했습니다. 실제 연결 약제와 용량은 대조 범위에 포함하지 않았습니다.</li>
           <li><strong>19쪽 MASCC 위험 구분</strong> ASCO/IDSA 중성구감소열 외래 관리 지침 (2018), 표 2 및 그림 1</li>
+          <li><strong>18쪽 심내막염 판정</strong> 2023 Duke-ISCVID 표 1·2 및 2024년 저자 해설. Fowler 등, Clin Infect Dis. DOI 10.1093/cid/ciad271, 10.1093/cid/ciae032</li>
           <li><strong>부록 A 근거:</strong> ${escapeHtml(APP_INFO.appendixA)}</li>
           <li><strong>부록 B (다제내성균 신규 항균제):</strong> 개정일 ${escapeHtml(APP_INFO.appendixB)}</li>
           <li><strong>앱 버전</strong> v${escapeHtml(APP_INFO.version)} · 자료 갱신 ${escapeHtml(APP_INFO.updated)}${standaloneFile ? '' : ' · 오프라인 캐시로 이전 판이 보이면 온라인 상태에서 앱을 다시 여세요.'}</li>
@@ -1541,6 +1570,10 @@ function setPatientRenal(crcl, isHD) {
 function bindEvents() {
   // Tab navigation
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-duke]')) {
+      openDuke();
+      return;
+    }
     const tabBtn = e.target.closest('[data-tab]');
     if (tabBtn) {
       setTab(tabBtn.dataset.tab);
@@ -1884,11 +1917,16 @@ function init() {
 
   // Check initial hash
   const hashId = location.hash.replace('#', '');
-  if (hashId && DISEASES.some((d) => d.id === hashId)) {
+  if (hashId === 'duke') {
+    openDuke(false);
+  } else if (hashId && DISEASES.some((d) => d.id === hashId)) {
     state.selectedId = hashId;
     renderDiseaseList();
     renderDiseaseDetail();
   }
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#duke') openDuke(false);
+  });
 
   // Register Service Worker for 100% offline support (http/https only)
   if (!standaloneFile && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
